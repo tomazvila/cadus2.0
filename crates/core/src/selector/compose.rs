@@ -22,7 +22,7 @@ use super::lapse::{cap_sitting, is_lapse_sitting, prerequisite_questions};
 use super::mixed_review::joins_mixed_review;
 use super::multistep::{multistep_components, multistep_is_due, multistep_task, remediation_tasks};
 use super::plan::{BlockedTask, SessionPlan};
-use super::quiz::{QuizSampler, quiz_composer, quiz_is_due};
+use super::quiz::{QuizSampler, StudyCalendar, quiz_composer, quiz_is_due};
 use super::reserve::reserve_open_plan;
 use super::retention::retention_probe;
 use super::review::{due_reviews, nearly_due};
@@ -77,7 +77,16 @@ impl ReviewPlan {
     ) -> Self {
         let due = due_reviews(states, graph, cfg, t_us, ctx.test_prep_topics);
         let available_set: BTreeSet<String> = front.available.iter().cloned().collect();
-        let comp = compress_with(&due, states, graph, cfg, t_us, Some(&available_set), cache);
+        let comp = compress_with(
+            &due,
+            states,
+            graph,
+            cfg,
+            t_us,
+            Some(&available_set),
+            ctx.lesson_failed_at,
+            cache,
+        );
         let surviving_set: BTreeSet<String> = comp.surviving.iter().cloned().collect();
         let mut review_topics = comp.surviving.clone();
         review_topics.sort_by(|left, right| {
@@ -246,7 +255,15 @@ pub fn compose_session(
         return reserve_open_plan(open, states, graph, cfg, t_us, ctx);
     }
     let mut cache = ReachCache::new(graph);
-    let front = Frontier::new(states, graph, cfg, t_us, ctx.course_id, ctx.gap_fill_chain);
+    let front = Frontier::new(
+        states,
+        graph,
+        cfg,
+        t_us,
+        ctx.course_id,
+        ctx.gap_fill_chain,
+        ctx.lesson_failed_at,
+    );
     let course_complete = ctx.gap_fill_chain.is_none()
         && is_course_complete(states, graph, cfg, ctx.course_id, Some(&front.known));
 
@@ -334,7 +351,8 @@ pub fn compose_session(
         graph,
         cfg,
         t_us,
-        ctx.active_study_days,
+        StudyCalendar::new(ctx.zone, ctx.active_study_days),
+        ctx.last_quiz_ts,
     );
     // A lapse sitting holds no quiz: a quiz spans many topics, and the sitting
     // is limited to eight (D-L5).
@@ -519,7 +537,7 @@ mod tests {
             .insert("kp1".to_owned(), crate::event::KpProgress::FailedOnce);
         let mut blocked = few;
         blocked.insert("lesson".to_owned(), failed);
-        let front = Frontier::new(&blocked, &tree, &cfg, T_US, None, None);
+        let front = Frontier::new(&blocked, &tree, &cfg, T_US, None, None, None);
         assert!(front.available.is_empty());
         assert_eq!(
             front.blocked_until,
@@ -527,7 +545,7 @@ mod tests {
         );
         assert_eq!(front.blocked_topic.as_deref(), Some("lesson"));
         // The report names the waiting lesson and the instant it opens.
-        let report = crate::selector::frontier_report(&blocked, &tree, &cfg, T_US, None);
+        let report = crate::selector::frontier_report(&blocked, &tree, &cfg, T_US, None, None);
         assert_eq!(report.available, 0);
         assert_eq!(
             report.wait,
@@ -538,7 +556,7 @@ mod tests {
         );
         // Once the wait is over, the lesson is ready and no wait shows.
         let later = T_US + cfg.lesson.retry_delay_days * 86_400_000_000;
-        let open = crate::selector::frontier_report(&blocked, &tree, &cfg, later, None);
+        let open = crate::selector::frontier_report(&blocked, &tree, &cfg, later, None, None);
         assert_eq!(open.available, 1);
         assert_eq!(open.wait, None);
     }
@@ -557,7 +575,7 @@ mod tests {
                 .iter()
                 .all(|task| task.task_type == TaskType::Lesson)
         );
-        let front = Frontier::new(&none, &tree, &cfg, T_US, Some("c"), None);
+        let front = Frontier::new(&none, &tree, &cfg, T_US, Some("c"), None, None);
         assert_eq!(front.available, ["drill", "root"]);
         assert_eq!(front.blocked_until, None);
     }

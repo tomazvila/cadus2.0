@@ -2,13 +2,13 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use chrono::{Days, NaiveDate};
+use chrono::NaiveDate;
 
 use crate::config::Config;
 use crate::curriculum::Curriculum;
 use crate::fire::has_review_history;
 use crate::learner::{QuizState, TopicState};
-use crate::numeric::{round_half_even_i64_saturating, to_datetime};
+use crate::numeric::{Tz, local_day_in, round_half_even_i64_saturating, to_datetime};
 
 use super::review::float_then_id;
 mod area;
@@ -463,18 +463,42 @@ pub fn quiz_difficulty_target(high_score_streak: i64) -> &'static str {
         .unwrap_or(DIFFICULTY_TARGET)
 }
 
-/// The date a failed quiz becomes re-eligible
+/// The instant a failed quiz becomes re-eligible, in UTC microseconds
 /// (`quiz_retake_available_at`, `selector.py:773-786`).
 ///
-/// `None` when no retake is pending, or when no last-quiz date is recorded.
+/// The retake opens `QUIZ_RETAKE_DELAY_DAYS` times 24 hours after the instant of
+/// the failed quiz, `last_quiz_ts`. If the caller knows no instant, the wait
+/// starts at the UTC midnight that opens the recorded `last_at` date.
+///
+/// `None` when no retake is pending, when no last-quiz time is recorded, or when
+/// the sum leaves the representable range.
 #[must_use]
-pub fn quiz_retake_available_at(quiz_state: Option<&QuizState>) -> Option<NaiveDate> {
+pub fn quiz_retake_available_at(
+    quiz_state: Option<&QuizState>,
+    last_quiz_ts: Option<i64>,
+) -> Option<i64> {
     let state = quiz_state?;
     if !state.retake_pending {
         return None;
     }
-    let days = u64::try_from(QUIZ_RETAKE_DELAY_DAYS).unwrap_or(0);
-    state.last_at?.checked_add_days(Days::new(days))
+    let failed_us = match last_quiz_ts {
+        Some(ts) => ts,
+        None => state
+            .last_at?
+            .and_hms_opt(0, 0, 0)?
+            .and_utc()
+            .timestamp_micros(),
+    };
+    quiz_retake_opens_at(failed_us)
+}
+
+/// The instant a retake opens after a failed quiz at `failed_us`: 24 hours times
+/// `QUIZ_RETAKE_DELAY_DAYS` later. `None` when the sum leaves the representable range.
+#[must_use]
+pub fn quiz_retake_opens_at(failed_us: i64) -> Option<i64> {
+    QUIZ_RETAKE_DELAY_DAYS
+        .checked_mul(DAY_US)
+        .and_then(|delay| failed_us.checked_add(delay))
 }
 
 /// The UTC calendar date of an instant, the way 1.0 reads `t.date()` off a naive
@@ -484,11 +508,33 @@ pub fn utc_date(t_us: i64) -> Option<NaiveDate> {
     to_datetime(t_us).ok().map(|when| when.date_naive())
 }
 
+/// The days of the learner: the zone that dates every instant, and the local dates that
+/// carry an attempt (D-TZ1).
+#[derive(Debug, Clone, Copy)]
+pub struct StudyCalendar<'a> {
+    /// The zone of the learner.
+    pub zone: Tz,
+    /// The local dates that carry an attempt. `None` means the cadence counts calendar days.
+    pub study_days: Option<&'a [NaiveDate]>,
+}
+
+impl<'a> StudyCalendar<'a> {
+    /// The calendar of `zone` with the study days `study_days`.
+    #[must_use]
+    pub const fn new(zone: Tz, study_days: Option<&'a [NaiveDate]>) -> Self {
+        Self { zone, study_days }
+    }
+}
+
 /// Whether a quiz is due (`quiz_is_due`, `selector.py:789-838`).
 ///
 /// A pending retake supersedes the cadence: it becomes due only after the retake
-/// delay. `active_study_days` makes the day cadence advance on the days the
-/// learner actually studied; without it the cadence counts calendar days.
+/// delay of 24 hours from the failed quiz (`last_quiz_ts`). The study days of `calendar` make the day cadence advance on
+/// the days the learner actually studied; without them the cadence counts calendar days.
+///
+/// The days are local days of the zone of `calendar` (D-TZ1): the study days are local
+/// dates, the date of `t_us` is the local date, and `QuizState::last_at` is the local
+/// date of the last quiz.
 #[must_use]
 pub fn quiz_is_due(
     quiz_state: Option<&QuizState>,
@@ -496,7 +542,8 @@ pub fn quiz_is_due(
     graph: &Curriculum,
     cfg: &Config,
     t_us: i64,
-    active_study_days: Option<&[NaiveDate]>,
+    calendar: StudyCalendar<'_>,
+    last_quiz_ts: Option<i64>,
 ) -> bool {
     let learned = states
         .iter()
@@ -508,11 +555,11 @@ pub fn quiz_is_due(
     let Some(state) = quiz_state else {
         return true;
     };
-    let Some(today) = utc_date(t_us) else {
+    let Ok(today) = local_day_in(t_us, calendar.zone) else {
         return false;
     };
     if state.retake_pending {
-        return quiz_retake_available_at(Some(state)).is_none_or(|at| today >= at);
+        return quiz_retake_available_at(Some(state), last_quiz_ts).is_none_or(|at| t_us >= at);
     }
     let Some(last_at) = state.last_at else {
         return true;
@@ -520,7 +567,7 @@ pub fn quiz_is_due(
     if state.xp_since >= cfg.quiz.cadence_xp {
         return true;
     }
-    if let Some(days) = active_study_days {
+    if let Some(days) = calendar.study_days {
         let active: BTreeSet<NaiveDate> = days
             .iter()
             .copied()

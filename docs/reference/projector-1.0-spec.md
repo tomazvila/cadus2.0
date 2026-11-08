@@ -259,9 +259,11 @@ xp_state:      total       = int(round(sum(xp for _,xp in xp_events)))     # pro
 daily_totals:  out[local_day(ts,tz)] = out.get(day,0.0) + xp   # NAIVE loop  # xp.py:163-169
 current_streak: day = today; if daily.get(today,0.0) < goal: day -= 1 day
                 while daily.get(day,0.0) >= goal: streak += 1; day -= 1 day  # xp.py:172-184
+2.0 (D-L7): the goal of a day is the newest valid goal_set at or before the end of that local day, or the default goal before the first one; xp.goal stays the current goal.
 quiz_state:    xp_since = 0.0; for ts,xp in xp_events:
                    if quiz_last_ts is None or ts > quiz_last_ts: xp_since += xp   # NAIVE loop
                return {last_at, xp_since: int(round(xp_since)), retake_pending}   # projector.py:616-625
+2.0 (D-L7): last_at keeps the UTC date, but the retake opens QUIZ_RETAKE_DELAY_DAYS * 24 h after the instant of the failed quiz (SessionView.last_quiz_ts).
 velocity:      VelocityState() when enrolled_course is None                 # projector.py:638-651
                xp_per_day_28d      = round(sum(xp in trailing-28-local-day window)/28, 4)
                topics_per_week_28d = round(len(distinct topics in window)/(28/7.0), 4)
@@ -298,7 +300,7 @@ for e in corrected[split:]: apply(e, apply_fire=True)
 
 **What is always recomputed** (never cached): `enrolled_course`, `xp_events`, `completions`, `learned_at`, quiz cadence fields, `_remediation`, `_last_practice`, `_diag_answers`, `last_ts` — hence XP, streak, velocity, quiz state, and pending remediation.
 
-**`PROJECTOR_VERSION = 3`** (`projector.py:89`). History: 1→2 for the methodology fixes (peel-back direction, diagnostic ability seeding, the `t0` penalty-skip, the refresh promote-guard, assisted discount, drill aggregation); 2→3 for `apply_regrades`. `service.project_and_save` (`service.py:257–280`) forces a **full replay** when either (a) `new` contains a `Regraded`, or (b) `cached.topics` is non-empty and `cached.projector_version != PROJECTOR_VERSION`. Rule for 2.0: **any change to the fold bumps the version.**
+**`PROJECTOR_VERSION = 3`** (`projector.py:89`). In 2.0 the version is 11: version 11 judges each streak day against the goal in force at the end of that day (D-L7). History: 1→2 for the methodology fixes (peel-back direction, diagnostic ability seeding, the `t0` penalty-skip, the refresh promote-guard, assisted discount, drill aggregation); 2→3 for `apply_regrades`. `service.project_and_save` (`service.py:257–280`) forces a **full replay** when either (a) `new` contains a `Regraded`, or (b) `cached.topics` is non-empty and `cached.projector_version != PROJECTOR_VERSION`. Rule for 2.0: **any change to the fold bumps the version.**
 
 **`apply_regrades` semantics** (`projector.py:698–770`):
 1. Scan the stream. Build `by_attempt: {attempt_id → RegradedAttempt}` (later wins) and `by_task: {task_id → Regraded}` for corrections carrying `quality_tier` or `xp` (later wins).
@@ -319,7 +321,7 @@ If `open_plan` is given, it delegates to `_reserve_open_plan` (`selector.py:1630
 
 1. `mastered = {tid ∈ graph.topics : status ∈ {learning, placed, floor}}` (`selector.py:153–163`).
 2. `frontier_topics = sorted(graph.frontier(mastered) & course_topics)`; when `gap_fill_chain` is given, intersect with it (`:1311–1315`).
-3. `available` / `blocked` split on `in_retry_delay` (`:1318–1319`). `in_retry_delay` = `t < t0 + retry_delay_days` when any `kp_progress` value is `failed_once`/`failed_twice` and `t0` is set (`:402–423`).
+3. `available` / `blocked` split on `in_retry_delay` (`:1318–1319`). `in_retry_delay` = `t < t0 + retry_delay_days` (2.0, D-L7: the start is the instant of the newest lesson failure, `SessionView.lesson_failed_at`, and `t0` only when that instant is unknown) when any `kp_progress` value is `failed_once`/`failed_twice` and `t0` is set (`:402–423`).
 4. `course_complete = gap_fill_chain is None and every course topic mastered` (`:1324–1326`).
 5. `frontier_blocked_until = min(retry times)` when `frontier_topics` is non-empty and `available` is empty (`:1327–1331`).
 6. `remediation_tasks = _remediation_tasks(pending, ...)` (`:1337`), deduped by target, first occurrence wins; a mastered target gets a review, an unmastered one gets a lesson; every task carries `is_remediation=True` (`:1108–1152`). Kind `in_sitting_prereq` is the 2.0 exception: each target is one review question and never a lesson (D-L4).
@@ -373,7 +375,7 @@ If `open_plan` is given, it delegates to `_reserve_open_plan` (`selector.py:1630
 | **T6** | **Dict iteration order is insertion order and is load-bearing** in `_refresh_placement` (`balances.items()`) and the ability-delta apply loop (`deltas.items()`, keyed topic-first then sorted neighbors). | `projector.py:392`, `:524`; `fire.py:397` | Use an insertion-ordered map (`IndexMap`) for `balances`; for `deltas`, apply the attempted topic first, then the rest by sorted id. |
 | **T7** | **`3.5*3*0.85 == 8.924999999999999`** enters the event log **unrounded** from `_advance_lesson`, while `lesson_close` writes the **rounded** `8.92` for identical inputs. Both are legal history. | `service.py:452` + `:457` (raw) vs `service.py:768` (rounded) | Reproduce both paths bit-exactly. Never normalize XP on read. Pinned at `tests/test_regrade.py:470`. |
 | **T8** | **`t0` is a `datetime`; all FIRe time math goes through `(t - t0).total_seconds() / 86400.0`.** A naive `ts` is silently read as UTC. | `fire.py:145–146`; `projector.py:690–691`; `xp.py:158–159` | Store instants as UTC microseconds since epoch; compute `days = (t_us - t0_us) as f64 / 86_400_000_000.0`. Reject or explicitly UTC-coerce naive input at the boundary. |
-| **T9** | **Time zone enters only via `local_day`**, for streak, "today", and the velocity window — using `ZoneInfo`, with `None` meaning UTC. Effective tz is `cfg.timezone or profile.timezone`. | `xp.py:151–160`; `service.py:253–254` | Use a tzdb crate pinned to a known release. Compute the local date, never a local datetime. |
+| **T9** | **Time zone enters only via `local_day`**, for streak, "today", and the velocity window — using `ZoneInfo`, with `None` meaning UTC. Effective tz is the zone of the learner (D-TZ1): the stored `user_settings.timezone`, else `cfg.timezone`, else UTC. The web service and the worker resolve it with one rule (`cadus_store::state::effective_zone`) and pass the name in `ProjectionInput`. The quiz `last_at` is a local date of that zone. The fold keeps no zone in its documents: the session view stores attempt hours, and the reader applies the zone. | `xp.py:151–160`; `service.py:253–254` | Use a tzdb crate pinned to a known release. Compute the local date, never a local datetime. |
 | **T10** | **`velocity`/`today`/`streak` use `t_ref = last_ts or now`, not wall clock.** Only `built_from_ts` is wall clock. | `projector.py:653–682` | Take `now` as an explicit parameter. Exclude `built_from_ts` from every parity comparison. |
 | **T11** | **`random.Random.sample` is the Mersenne-Twister-backed CPython algorithm.** A Rust RNG will not reproduce it. Pinned at `tests/test_selector.py:322–327`. | `selector.py:735`, `:747`; `events.py:71–73` | Selector sampling is **out of M3 scope** (M3 is the projector/fold). When the quiz composer is ported, either re-implement MT19937 + CPython's `sample` exactly, or record the sampled ids on `task_served` and treat the seed contract as changed. Decide before M4. |
 | **T12** | **`attempt_id` is a uuid4 in 1.0** — not deterministic, not content-derived. | `cadus_web/api.py:473`, `:621`, `:1480`, `:1722` | Define a 2.0 rule, e.g. `blake3(user_id ‖ task_id ‖ problem_id ‖ attempt_index)`. Keep it opaque to the fold: the fold uses `attempt_id` only for `apply_regrades` matching and store-level dedup. |

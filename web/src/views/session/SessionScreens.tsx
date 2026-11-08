@@ -53,7 +53,7 @@ export function emptyPlanMessage(plan: SessionPlanResponse, allDone: boolean): s
   if (!plan.tasks.length && plan.blocked.length) {
     return `${num(plan.blocked.length)} topic(s) wait on lessons that are not ready yet.`;
   }
-  if (plan.frontier_wait) return frontierWaitText(plan.frontier_wait);
+  if (plan.frontier_wait) return frontierWaitText(plan.frontier_wait, undefined, plan.timezone);
   if (allDone) return 'Everything planned for today is done. Nice work.';
   return 'Nothing is due right now. Come back later.';
 }

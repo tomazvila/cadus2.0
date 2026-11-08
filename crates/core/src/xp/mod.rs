@@ -272,16 +272,29 @@ pub fn daily_totals(
 /// terminates instead of looping. 1.0 raises `OverflowError` there.
 #[must_use]
 pub fn current_streak(daily: &IndexMap<NaiveDate, f64>, goal: f64, today: NaiveDate) -> i64 {
-    let total_of = |day: &NaiveDate| daily.get(day).copied().unwrap_or(0.0);
+    current_streak_by(daily, |_| goal, today)
+}
+
+/// The streak of [`current_streak`] with a goal that depends on the day.
+///
+/// `goal_of(day)` is the goal in force at the end of `day`. A learner who raises
+/// the goal keeps the days that met the goal of their own day.
+#[must_use]
+pub fn current_streak_by(
+    daily: &IndexMap<NaiveDate, f64>,
+    goal_of: impl Fn(NaiveDate) -> f64,
+    today: NaiveDate,
+) -> i64 {
+    let met = |day: NaiveDate| daily.get(&day).copied().unwrap_or(0.0) >= goal_of(day);
     let mut day = today;
-    if total_of(&today) < goal {
+    if !met(today) {
         let Some(previous) = day.checked_sub_days(Days::new(1)) else {
             return 0;
         };
         day = previous;
     }
     let mut streak: i64 = 0;
-    while total_of(&day) >= goal {
+    while met(day) {
         streak += 1;
         let Some(previous) = day.checked_sub_days(Days::new(1)) else {
             break;

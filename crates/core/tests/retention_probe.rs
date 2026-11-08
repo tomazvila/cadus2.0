@@ -119,7 +119,7 @@ fn a_log_with_no_probe_keeps_the_1_0_wire_shape() {
         "the writer skips an empty state: {json}"
     );
     assert_eq!(
-        PROJECTOR_VERSION, 10,
+        PROJECTOR_VERSION, 11,
         "the current fold stamp invalidates pre-integration caches"
     );
 }
@@ -175,6 +175,7 @@ fn the_schedule_serves_7_then_30_then_90_and_one_probe_per_session() {
             &learned,
             &session,
             now,
+            chrono_tz::Tz::UTC,
         ) else {
             continue;
         };
@@ -201,7 +202,8 @@ fn the_schedule_serves_7_then_30_then_90_and_one_probe_per_session() {
                 &cfg.retention,
                 &learned,
                 &session,
-                now
+                now,
+                chrono_tz::Tz::UTC
             ),
             None,
             "the session already carried its probe"
@@ -346,7 +348,8 @@ fn a_served_probe_uses_up_the_session_before_any_answer() {
             &cfg.retention,
             &learned,
             "s1",
-            LESSON_US + 40 * DAY_US
+            LESSON_US + 40 * DAY_US,
+            chrono_tz::Tz::UTC
         ),
         None,
         "the session already served its probe"

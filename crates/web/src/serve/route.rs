@@ -276,7 +276,8 @@ async fn serve_one(
     // log. A serve that appends nothing leaves the cursor where it stands, so
     // the common re-serve writes no `learner_models` row at all.
     if appended {
-        let input = projection_input(content, now);
+        let zone = zone_in(state, content, &mut tx, user_id).await?;
+        let input = projection_input(content, &zone, now);
         store(state, project_and_save(&mut tx, user_id, &input, None)).await?;
     }
     write_state(&state.db, &mut tx, user_id, &scratch).await?;

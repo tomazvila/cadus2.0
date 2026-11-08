@@ -24,12 +24,14 @@ use sqlx::types::chrono::{DateTime, Utc};
 use sqlx::{Postgres, Transaction};
 
 use super::INTERNAL_ERROR;
+use super::zone_read::{projection_input, zone_of};
 use crate::AppState;
 use crate::error::ApiError;
 use crate::state::{
     CURRICULUM_UNAVAILABLE, Content, NO_OPEN_SESSION, STATE_UNAVAILABLE, Tenant, UNKNOWN_COURSE,
     WebState,
 };
+use crate::zone::LearnerZone;
 
 /// A tenant transaction.
 pub(crate) type Tx = Transaction<'static, Postgres>;
@@ -114,12 +116,6 @@ pub(crate) fn now_pair() -> (DateTime<Utc>, Timestamp) {
     (now, Timestamp::from_micros(now.timestamp_micros()))
 }
 
-/// The projection inputs of one request.
-pub(crate) fn projection_input<'a>(content: &'a Content, now: Timestamp) -> ProjectionInput<'a> {
-    ProjectionInput::new(&content.curriculum, &content.cfg, now)
-        .with_timezone(content.cfg.timezone.as_deref())
-}
-
 /// What a learner route reads before it opens its transaction: the tenant,
 /// the curriculum, and the clock of the request.
 ///
@@ -133,6 +129,8 @@ pub struct Ready {
     pub user_id: Uuid,
     /// The curriculum and the config of this process.
     pub content: Arc<Content>,
+    /// The zone of the learner: every day computation of the request reads it.
+    pub zone: LearnerZone,
     /// The wall clock of the request.
     pub wall: DateTime<Utc>,
     /// The same instant, as the core spells it.
@@ -146,10 +144,12 @@ impl FromRequestParts<AppState> for Ready {
         let Tenant(user_id) = Tenant::from_request_parts(parts, state).await?;
         let content = state.content.clone().ok_or_else(curriculum_unavailable)?;
         let (wall, now) = now_pair();
+        let zone = zone_of(state, &content, user_id).await?;
         Ok(Self {
             state: state.clone(),
             user_id,
             content,
+            zone,
             wall,
             now,
         })
@@ -159,7 +159,7 @@ impl FromRequestParts<AppState> for Ready {
 impl Ready {
     /// The projection inputs of the request.
     pub(crate) fn input(&self) -> ProjectionInput<'_> {
-        projection_input(&self.content, self.now)
+        projection_input(&self.content, &self.zone, self.now)
     }
 
     /// The curriculum of this process.

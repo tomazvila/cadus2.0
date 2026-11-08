@@ -60,7 +60,7 @@ const OVERFLOW_STREAM: &str = concat!(
 /// The one-event stream of review finding #12: an XP value the `i64` range misses.
 const HUGE_XP_STREAM: &str = r#"{"assisted":false,"passed":true,"quality_tier":"nearly_perfect","topic":"adding-subtracting-rational-expressions","ts":"2027-04-15T17:00:00Z","type":"review_result","v":1,"weighted_score":0.0,"xp":-1e+308}"#;
 
-/// Fold a JSONL stream with the oracle defaults: UTC, `now` at [`NOW`], goal 40.
+/// Fold a JSONL stream with the oracle defaults: UTC, `now` at the last event, goal 40.
 fn fold(stream: &str) -> Result<LearnerModel, ProjectorError> {
     let events: Vec<Event> = stream
         .lines()
@@ -71,7 +71,11 @@ fn fold(stream: &str) -> Result<LearnerModel, ProjectorError> {
     // The 1.0 progress rule, because the digest below is a 1.0 digest (D-F6).
     let mut cfg = Config::default();
     cfg.mastery.confirm_inferred = false;
-    let input = ProjectionInput::new(tree(), &cfg, Timestamp::parse(NOW).unwrap()).with_goal(GOAL);
+    // 1.0 read "today" off the last event, and the 2.0 fold reads the clock. So the
+    // recorded digest needs `now` at the last event.
+    let last = events.iter().map(|event| event.ts().micros()).max();
+    let now = last.map_or_else(|| Timestamp::parse(NOW).unwrap(), Timestamp::from_micros);
+    let input = ProjectionInput::new(tree(), &cfg, now).with_goal(GOAL);
     project(&events, &input)
 }
 

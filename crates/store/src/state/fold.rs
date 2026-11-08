@@ -3,6 +3,7 @@
 
 use cadus_core::event::Event;
 use cadus_core::learner::LearnerModel;
+use cadus_core::numeric::local_day;
 use cadus_core::projector::{PROJECTOR_VERSION, ProjectionInput, project, project_incremental};
 use serde_json::Value as Json;
 use sqlx::{Postgres, Transaction};
@@ -180,13 +181,25 @@ fn replay(rows: Vec<EventRow>, input: &ProjectionInput<'_>) -> Result<Projection
 /// cursor of 0 means the row was written over an empty log, and the light
 /// indices of that model were built against the wall clock of that write, so
 /// it is not this request's answer.
+///
+/// The model also holds fields that read the clock: `xp.today`, `xp.streak_days`,
+/// and `velocity`. They go stale when the local day changes. So this branch refuses
+/// a cache whose `built_from_ts` falls on another local day than `input.now` in the
+/// zone of `input`. A cache without `built_from_ts` is refused too.
 fn resume_cached(
     cache: &CachedModel,
     window: &Window,
-    now: cadus_core::event::Timestamp,
+    input: &ProjectionInput<'_>,
 ) -> Option<Projection> {
+    let now = input.now;
     let view = cache.view.as_ref()?;
     if !window.new_rows().is_empty() || cache.through_seq < 1 {
+        return None;
+    }
+    let built = cache.model.built_from_ts?;
+    let same_day =
+        local_day(built.micros(), input.tz).ok()? == local_day(now.micros(), input.tz).ok()?;
+    if !same_day {
         return None;
     }
     let mut model = cache.model.clone();
@@ -274,6 +287,13 @@ async fn replay_log(
 /// 3. **Full replay.** One whole-log read and one whole-log fold of both
 ///    documents.
 ///
+/// A fourth rule decides between branch 1 and branch 2. Branch 1 needs the
+/// cached `built_from_ts` to fall on the same local calendar day as `input.now`,
+/// in the zone of `input`. The reason: `xp.today`, `xp.streak_days`, and
+/// `velocity` read the request clock, so a cached value from an earlier day is
+/// stale. If the day differs, or `built_from_ts` is absent, the fold takes
+/// branch 2 with zero new rows and finalizes again with `now`.
+///
 /// # Errors
 ///
 /// Returns [`StoreError::Projector`] when the fold fails, and [`StoreError::Db`]
@@ -311,7 +331,7 @@ async fn project_base(
     if !window.resumes() {
         return replay_log(tx, user_id, input).await;
     }
-    if let Some(projection) = resume_cached(cache, &window, input.now) {
+    if let Some(projection) = resume_cached(cache, &window, input) {
         return Ok(projection);
     }
     // `project_incremental` reads the earlier events for their light indices,

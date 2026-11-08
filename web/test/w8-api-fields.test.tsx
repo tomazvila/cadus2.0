@@ -43,6 +43,18 @@ describe('the last-studied line', () => {
     expect(lastStudied(at(1), NOW)).toBe('Last studied: Fractions, yesterday.');
     expect(lastStudied(at(5), NOW)).toBe('Last studied: Fractions, 5 days ago.');
   });
+  it('counts the days in the zone the status reports', () => {
+    // 09:30 UTC is 23:30 on the 11th in Kiritimati, and 12:00 UTC is 02:00 on the 12th.
+    const base = {
+      last_topic: { id: 'fractions', name: 'Fractions' },
+      last_active_at: '2026-10-11T09:30:00Z',
+    };
+    const now = new Date('2026-10-11T12:00:00Z');
+    expect(lastStudied(status({ ...base, timezone: 'UTC' }), now)).toBe('Last studied: Fractions, today.');
+    expect(lastStudied(status({ ...base, timezone: 'Pacific/Kiritimati' }), now)).toBe(
+      'Last studied: Fractions, yesterday.',
+    );
+  });
   it('says nothing before the first answer', () => {
     expect(lastStudied(status({ last_topic: null, last_active_at: null }), NOW)).toBe('');
   });

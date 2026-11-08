@@ -285,14 +285,15 @@ fn gap_fill_terminates_and_clears_the_whole_course() {
 fn in_retry_delay_needs_a_failed_kp_and_a_stamp() {
     let cfg = cfg();
     let failed_at = T_US - days(1) / 2;
-    assert!(in_retry_delay(&failed_lesson(failed_at), &cfg, T_US));
+    assert!(in_retry_delay(&failed_lesson(failed_at), &cfg, T_US, None));
     assert!(!in_retry_delay(
         &failed_lesson(failed_at),
         &cfg,
-        failed_at + DAY_US
+        failed_at + DAY_US,
+        None
     ));
     // A stamp with no failed knowledge point never blocks.
-    assert!(!in_retry_delay(&learned(0.5), &cfg, T_US));
+    assert!(!in_retry_delay(&learned(0.5), &cfg, T_US, None));
     // A failed knowledge point with no stamp never blocks.
     let mut kp_progress = BTreeMap::new();
     kp_progress.insert("kp1".to_owned(), KpProgress::FailedTwice);
@@ -300,7 +301,7 @@ fn in_retry_delay_needs_a_failed_kp_and_a_stamp() {
         kp_progress,
         ..TopicState::default()
     };
-    assert!(!in_retry_delay(&unstamped, &cfg, T_US));
+    assert!(!in_retry_delay(&unstamped, &cfg, T_US, None));
 }
 
 #[test]

@@ -12,7 +12,7 @@ use cadus_core::config::Config;
 use cadus_core::curriculum::{Curriculum, load_curriculum};
 use cadus_core::event::{Event, Timestamp};
 use cadus_core::learner::LearnerModel;
-use cadus_core::projector::{ProjectionInput, project};
+use cadus_core::projector::{ProjectionInput, apply_regrades, project};
 
 use super::{graph, knowledge_point, topic};
 
@@ -80,6 +80,22 @@ pub fn input() -> ProjectionInput<'static> {
     ProjectionInput::new(tree(), cfg(), now())
 }
 
+/// The projection input of the oracle for the stream `events`.
+///
+/// 1.0 read "today", the streak, and the velocity window off the LAST event.
+/// The 2.0 fold reads the request clock. So a test that compares a fold with a
+/// 1.0 recording passes the instant of the last event that survives
+/// `apply_regrades` as `now`. Then both sides read the same day.
+#[must_use]
+pub fn input_for(events: &[Event]) -> ProjectionInput<'static> {
+    let last = apply_regrades(events)
+        .iter()
+        .map(|event| event.ts().micros())
+        .max()
+        .unwrap_or_else(|| now().micros());
+    ProjectionInput::new(tree(), cfg(), Timestamp::from_micros(last))
+}
+
 /// One event from its wire JSON. The wire form is the literal; a test never
 /// builds a body field by field.
 #[must_use]
@@ -119,7 +135,7 @@ pub fn oracle_stamp(mut model: LearnerModel) -> LearnerModel {
 /// restamped for the 1.0 comparison.
 #[must_use]
 pub fn fold(events: &[Event]) -> LearnerModel {
-    oracle_stamp(project(events, &input()).expect("the fold succeeds"))
+    oracle_stamp(project(events, &input_for(events)).expect("the fold succeeds"))
 }
 
 /// The first differing window of two blobs, `window` bytes wide.

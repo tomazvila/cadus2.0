@@ -82,14 +82,23 @@ fn the_quiz_draws_its_strata_and_reads_its_cadence() {
         xp_since: 0,
         retake_pending: false,
     };
-    assert!(!quiz_is_due(Some(&quiet), &states, &tree, &cfg, T_US, None));
+    assert!(!quiz_is_due(
+        Some(&quiet),
+        &states,
+        &tree,
+        &cfg,
+        T_US,
+        StudyCalendar::new(Tz::UTC, None),
+        Some(T_US)
+    ));
     assert!(quiz_is_due(
         Some(&quiet),
         &states,
         &tree,
         &cfg,
         T_US + 9 * DAY_US,
-        None
+        StudyCalendar::new(Tz::UTC, None),
+        Some(T_US)
     ));
     let days = [utc_date(T_US + DAY_US).expect("a date")];
     assert!(!quiz_is_due(
@@ -98,16 +107,25 @@ fn the_quiz_draws_its_strata_and_reads_its_cadence() {
         &tree,
         &cfg,
         T_US + 9 * DAY_US,
-        Some(&days)
+        StudyCalendar::new(Tz::UTC, Some(&days)),
+        Some(T_US)
     ));
-    assert!(quiz_is_due(None, &states, &tree, &cfg, T_US, None));
+    assert!(quiz_is_due(
+        None,
+        &states,
+        &tree,
+        &cfg,
+        T_US,
+        StudyCalendar::new(Tz::UTC, None),
+        None
+    ));
     let retake = QuizState {
         retake_pending: true,
         ..quiet
     };
     assert_eq!(
-        quiz_retake_available_at(Some(&retake)),
-        utc_date(T_US + DAY_US)
+        quiz_retake_available_at(Some(&retake), Some(T_US)),
+        Some(T_US + DAY_US)
     );
     assert!(!quiz_is_due(
         Some(&retake),
@@ -115,7 +133,8 @@ fn the_quiz_draws_its_strata_and_reads_its_cadence() {
         &tree,
         &cfg,
         T_US,
-        None
+        StudyCalendar::new(Tz::UTC, None),
+        Some(T_US)
     ));
     assert!(!quiz_is_due(
         Some(&retake),
@@ -123,7 +142,8 @@ fn the_quiz_draws_its_strata_and_reads_its_cadence() {
         &tree,
         &cfg,
         i64::MAX,
-        None
+        StudyCalendar::new(Tz::UTC, None),
+        Some(T_US)
     ));
     assert_eq!(quiz_budget(&tree, "ghost"), 0);
 }

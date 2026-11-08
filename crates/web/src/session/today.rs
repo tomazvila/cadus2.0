@@ -7,7 +7,7 @@
 
 use cadus_core::curriculum::Curriculum;
 use cadus_core::event::{TaskType, Timestamp};
-use cadus_core::numeric::local_day;
+use cadus_core::numeric::{Tz, local_day_in};
 use cadus_core::selector::{SessionPlan, Task};
 use cadus_store::state::SessionView;
 use serde_json::{Value, json};
@@ -15,11 +15,9 @@ use sqlx::types::chrono::NaiveDate;
 
 use crate::state::WebState;
 
-/// The local calendar day of `now` in `tz`, with UTC for an unknown zone.
-pub(crate) fn local_date(now: Timestamp, tz: Option<&str>) -> NaiveDate {
-    local_day(now.micros(), tz)
-        .or_else(|_| local_day(now.micros(), None))
-        .unwrap_or_default()
+/// The local calendar day of `now` in `zone`.
+pub(crate) fn local_date(now: Timestamp, zone: Tz) -> NaiveDate {
+    local_day_in(now.micros(), zone).unwrap_or_default()
 }
 
 /// The `{id, name}` view of one topic. `None` when the id is not in the graph.
@@ -122,46 +120,22 @@ fn frozen_progress(
     (closed.cloned().unwrap_or_default(), 0, closed.is_some())
 }
 
-/// The local days that one UTC date overlaps in `tz`: the local day of its
-/// first instant and the local day of its last instant.
-///
-/// The view keeps no time of day, so the two days are the only honest answer.
-/// West of UTC, an evening attempt carries the next UTC date. Both days then
-/// count it, and the card keeps the right local day.
-fn local_days_of(utc_day: NaiveDate, tz: Option<&str>) -> [NaiveDate; 2] {
-    const DAY_US: i64 = 86_400_000_000;
-    let start = utc_day
-        .and_hms_opt(0, 0, 0)
-        .map_or(0, |at| at.and_utc().timestamp_micros());
-    [
-        local_date(Timestamp::from_micros(start), tz),
-        local_date(Timestamp::from_micros(start + DAY_US - 1), tz),
-    ]
-}
-
 /// `(day_number, study_days, topics_passed)` for the local day `date`.
 ///
-/// One day rule serves all three: a study date counts when one of its local
-/// days is `date` (for the day number) or lies in the 7 days that end on `date`.
-fn day_counts(view: &SessionView, date: NaiveDate, tz: Option<&str>) -> (usize, usize, usize) {
+/// One day rule serves all three. The view holds the hours of the attempts. Each
+/// hour maps to its local day in `zone`. A study day is a local day with an
+/// attempt. The day number counts the study days, plus one when `date` has none.
+fn day_counts(view: &SessionView, date: NaiveDate, zone: Tz) -> (usize, usize, usize) {
     let in_week = |day: NaiveDate| (0..7).contains(&(date - day).num_days());
-    let mut today = false;
-    let mut study_days = 0;
-    for utc_day in &view.active_study_days {
-        let days = local_days_of(*utc_day, tz);
-        today |= days.contains(&date);
-        study_days += usize::from(days.iter().any(|day| in_week(*day)));
-    }
+    let days = view.study_days_in(zone);
+    let today = days.contains(&date);
+    let study_days = days.iter().filter(|day| in_week(**day)).count();
     let topics_passed = view
         .learned_at
         .values()
-        .filter(|us| in_week(local_date(Timestamp::from_micros(**us), tz)))
+        .filter(|us| in_week(local_date(Timestamp::from_micros(**us), zone)))
         .count();
-    (
-        view.active_study_days.len() + usize::from(!today),
-        study_days,
-        topics_passed,
-    )
+    (days.len() + usize::from(!today), study_days, topics_passed)
 }
 
 /// The Today card (D-DP1).
@@ -171,19 +145,18 @@ fn day_counts(view: &SessionView, date: NaiveDate, tz: Option<&str>) -> (usize, 
 /// the live `plan`.
 ///
 /// `day_number` counts the study days of the session view plus one on a day
-/// with no attempt. The view holds UTC dates, and the card date is the local
-/// day. A UTC date counts for a local day when the UTC date overlaps that local
-/// day in the learner's zone (see [`local_days_of`]). The fold stays as it is.
+/// with no attempt. The view holds the hours of the attempts. Each hour maps to
+/// its local day in the zone of the learner (D-TZ1).
 pub(crate) fn today_json(
     graph: &Curriculum,
     view: &SessionView,
     plan: &SessionPlan,
     scratch: &WebState,
     now: Timestamp,
-    tz: Option<&str>,
+    zone: Tz,
     frozen: Option<&Value>,
 ) -> Value {
-    let date = local_date(now, tz);
+    let date = local_date(now, zone);
     let row = frozen.filter(|row| row["day"].as_str() == Some(date.to_string().as_str()));
 
     let (set, read): (Vec<Value>, Value) = match row {
@@ -226,7 +199,7 @@ pub(crate) fn today_json(
         }
     };
 
-    let (day_number, study_days, topics_passed) = day_counts(view, date, tz);
+    let (day_number, study_days, topics_passed) = day_counts(view, date, zone);
 
     json!({
         "date": date.to_string(),
@@ -285,21 +258,44 @@ mod tests {
     #[test]
     fn a_late_evening_attempt_west_of_utc_counts_for_its_local_day() {
         // 23:30 on 2026-10-20 in Los Angeles (UTC-7) is 06:30 UTC on 2026-10-21.
-        let tz = Some("America/Los_Angeles");
+        let zone = Tz::America__Los_Angeles;
         let at = Timestamp::parse("2026-10-21T06:30:00Z").map_or(0, |t| t.micros());
         assert_eq!(
-            local_date(Timestamp::from_micros(at), tz).to_string(),
+            local_date(Timestamp::from_micros(at), zone).to_string(),
             "2026-10-20"
         );
         let mut view = SessionView::default();
-        view.active_study_days
-            .insert(NaiveDate::from_ymd_opt(2026, 10, 21).unwrap_or_default());
+        view.active_study_hours.insert(at.div_euclid(3_600_000_000));
         view.learned_at.insert("t".to_string(), at);
         let date = NaiveDate::from_ymd_opt(2026, 10, 20).unwrap_or_default();
         // The attempt is today: the day number does not rise, the week line has it.
-        assert_eq!(day_counts(&view, date, tz), (1, 1, 1));
+        assert_eq!(day_counts(&view, date, zone), (1, 1, 1));
         // With no attempt, the day number rises by one.
         let later = NaiveDate::from_ymd_opt(2026, 11, 20).unwrap_or_default();
-        assert_eq!(day_counts(&view, later, tz), (2, 0, 0));
+        assert_eq!(day_counts(&view, later, zone), (2, 0, 0));
+    }
+
+    #[test]
+    fn a_daytime_attempt_yesterday_does_not_mark_today_as_studied() {
+        // 12:00 UTC on 2026-10-20 is 15:00 in Vilnius (UTC+3) on the same day.
+        let zone = Tz::Europe__Vilnius;
+        let at = Timestamp::parse("2026-10-20T12:00:00Z").map_or(0, |t| t.micros());
+        let mut view = SessionView::default();
+        view.active_study_hours.insert(at.div_euclid(3_600_000_000));
+        let next = NaiveDate::from_ymd_opt(2026, 10, 21).unwrap_or_default();
+        assert_eq!(day_counts(&view, next, zone), (2, 1, 0));
+    }
+
+    #[test]
+    fn a_sitting_across_midnight_utc_is_one_study_day_in_vilnius() {
+        // 23:30 UTC and 00:30 UTC are 02:30 and 03:30 in Vilnius on the same day.
+        let zone = Tz::Europe__Vilnius;
+        let mut view = SessionView::default();
+        for stamp in ["2026-10-20T23:30:00Z", "2026-10-21T00:30:00Z"] {
+            let at = Timestamp::parse(stamp).map_or(0, |t| t.micros());
+            view.active_study_hours.insert(at.div_euclid(3_600_000_000));
+        }
+        let date = NaiveDate::from_ymd_opt(2026, 10, 21).unwrap_or_default();
+        assert_eq!(day_counts(&view, date, zone), (1, 1, 0));
     }
 }

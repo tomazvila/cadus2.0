@@ -14,6 +14,7 @@ use crate::config::Config;
 use crate::curriculum::Curriculum;
 use crate::fire::{ReviewState, review_state};
 use crate::learner::TopicState;
+use crate::numeric::{Tz, local_day_in};
 
 use super::DAY_US;
 use super::context::SessionContext;
@@ -31,12 +32,11 @@ pub const LAPSE_OVERDUE_INTERVALS: f64 = 3.0;
 
 /// The whole days from the last study day to the day of `t_us`.
 ///
-/// A study day is a day that holds an attempt. The result is 0 when the learner
+/// A study day is a local day of `zone` that holds an attempt (D-TZ1). The result is 0 when the learner
 /// studied today, and 0 when the context holds no study day at all.
 #[must_use]
-pub fn break_days(days: Option<&[NaiveDate]>, t_us: i64) -> i64 {
-    let Some(today) = chrono::DateTime::from_timestamp_micros(t_us).map(|at| at.date_naive())
-    else {
+pub fn break_days(days: Option<&[NaiveDate]>, t_us: i64, zone: Tz) -> i64 {
+    let Ok(today) = local_day_in(t_us, zone) else {
         return 0;
     };
     days.and_then(|days| days.iter().filter(|day| **day <= today).max())
@@ -46,7 +46,7 @@ pub fn break_days(days: Option<&[NaiveDate]>, t_us: i64) -> i64 {
 /// Whether the context describes a sitting after a long break.
 #[must_use]
 pub fn is_lapse_sitting(ctx: &SessionContext<'_>, t_us: i64) -> bool {
-    break_days(ctx.active_study_days, t_us) >= LAPSE_BREAK_DAYS
+    break_days(ctx.active_study_days, t_us, ctx.zone) >= LAPSE_BREAK_DAYS
 }
 
 /// Cut the review and lesson lists of a lapse sitting to
@@ -178,14 +178,26 @@ mod tests {
     fn the_break_counts_whole_days_since_the_last_attempt_day() {
         // 2026-11-02 12:00 UTC.
         let t_us = 1_793_620_800_000_000;
-        assert_eq!(break_days(None, t_us), 0);
-        assert_eq!(break_days(Some(&[]), t_us), 0);
+        assert_eq!(break_days(None, t_us, Tz::UTC), 0);
+        assert_eq!(break_days(Some(&[]), t_us, Tz::UTC), 0);
         assert_eq!(
-            break_days(Some(&[day("2026-10-12"), day("2026-10-19")]), t_us),
+            break_days(Some(&[day("2026-10-12"), day("2026-10-19")]), t_us, Tz::UTC),
             14
         );
-        assert_eq!(break_days(Some(&[day("2026-11-02")]), t_us), 0);
-        assert_eq!(break_days(Some(&[day("2026-10-26")]), t_us), 7);
+        assert_eq!(break_days(Some(&[day("2026-11-02")]), t_us, Tz::UTC), 0);
+        assert_eq!(break_days(Some(&[day("2026-10-26")]), t_us, Tz::UTC), 7);
+    }
+
+    /// D-TZ1: the day of the instant is the local day of the zone. 23:30 UTC on 2026-11-02 is
+    /// 01:30 on 2026-11-03 in Vilnius (UTC+2).
+    #[test]
+    fn the_break_reads_the_local_day_of_the_zone() {
+        let t_us = 1_793_662_200_000_000;
+        assert_eq!(break_days(Some(&[day("2026-10-26")]), t_us, Tz::UTC), 7);
+        assert_eq!(
+            break_days(Some(&[day("2026-10-26")]), t_us, Tz::Europe__Vilnius),
+            8
+        );
     }
 
     /// A topic overdue by more than three intervals gets one question on a key

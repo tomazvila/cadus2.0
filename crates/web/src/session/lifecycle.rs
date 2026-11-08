@@ -14,12 +14,16 @@ use super::dashboard::due_counts;
 use super::plan::compose_plan;
 use super::rollover::{Rollover, session_day};
 use super::store::{
-    Ready, Reply, Tx, enrolled_event, event_slug, json_of, no_open_session, reply_committed,
-    unknown_course,
+    Ready, Reply, Tx, enrolled_event, event_slug, json_of, no_open_session, readiness_of,
+    reply_committed, store, unknown_course,
 };
 use super::today::{frozen_json, local_date};
+use super::zone_read::zone_in;
+use crate::AppState;
 use crate::error::ApiError;
-use crate::state::INVALID_REQUEST;
+use crate::state::{Content, INVALID_REQUEST};
+use cadus_core::event::Timestamp;
+use sqlx::types::Uuid;
 
 /// The `course` field of an enroll body, or an empty text when it has none.
 fn asked_course(body: Option<&Json<Value>>) -> String {
@@ -85,29 +89,33 @@ pub async fn enroll(req: Ready, body: Option<Json<Value>>) -> Reply {
 ///
 /// The row stays when its `day` is today. Otherwise the plan of the new session
 /// replaces it. No event is appended, so the log does not change.
-async fn freeze_day(
-    req: &Ready,
+pub(super) async fn freeze_day(
+    state: &AppState,
+    content: &Content,
+    user_id: Uuid,
+    now: Timestamp,
     tx: &mut Tx,
     projection: &Projection,
     session: &str,
 ) -> Result<(), ApiError> {
-    let day = local_date(req.now, req.content.cfg.timezone.as_deref());
-    let held = req.store(load_session_plan(tx, req.user_id)).await?;
+    let zone = zone_in(state, content, tx, user_id).await?;
+    let day = local_date(now, zone.tz());
+    let held = store(state, load_session_plan(tx, user_id)).await?;
     if held.is_some_and(|(_, plan)| plan["day"].as_str() == Some(day.to_string().as_str())) {
         return Ok(());
     }
-    let readiness = req.readiness(tx).await?;
+    let readiness = readiness_of(state, content, tx).await?;
     let plan = compose_plan(
-        &req.content,
+        content,
+        zone.tz(),
         &projection.view,
         &projection.model,
         session,
-        req.now,
+        now,
         &readiness,
     );
-    let frozen = frozen_json(req.graph(), &plan, day);
-    req.store(save_session_plan(tx, req.user_id, session, &frozen))
-        .await
+    let frozen = frozen_json(&content.curriculum, &plan, day);
+    store(state, save_session_plan(tx, user_id, session, &frozen)).await
 }
 
 // --------------------------------------------------------------------------- //
@@ -132,6 +140,7 @@ pub async fn session_start(req: Ready) -> Reply {
         let rollover = Rollover {
             state: &req.state,
             content: &req.content,
+            zone: &req.zone,
             user_id: req.user_id,
             view: &before.view,
             session: stale,
@@ -148,7 +157,7 @@ pub async fn session_start(req: Ready) -> Reply {
         Some(session) => session,
         None => {
             // Named by the local day the rollover reads (UTC when no zone is set).
-            let day = session_day(req.now.micros(), req.content.cfg.timezone.as_deref());
+            let day = session_day(req.now.micros(), req.zone.tz());
             let session = before.view.new_session_id(day);
             let event = Event::SessionStart(SessionStart {
                 ts: req.now,
@@ -166,7 +175,16 @@ pub async fn session_start(req: Ready) -> Reply {
     // D-DP1: the first new session of the local day freezes the set of the day.
     // A reopened session and a second session of the same day keep the row.
     if !reopened {
-        freeze_day(&req, &mut tx, &projection, &session).await?;
+        freeze_day(
+            &req.state,
+            &req.content,
+            req.user_id,
+            req.now,
+            &mut tx,
+            &projection,
+            &session,
+        )
+        .await?;
     }
 
     // (Re)bind the scratch to this session. The bind resets it on a drift.
@@ -182,6 +200,7 @@ pub async fn session_start(req: Ready) -> Reply {
         &req.content.cfg,
         req.now.micros(),
         course,
+        &projection.view.lesson_failed_at,
     );
     let body = json!({
         "session": session,

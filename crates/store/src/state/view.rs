@@ -7,10 +7,14 @@ use cadus_core::event::{
     Attempt, EnrollReason, Enrolled, Event, LessonResult, ReviewResult, SessionEnd, SessionStart,
     TaskServed, TaskType,
 };
+use cadus_core::numeric::{Tz, local_day_in};
 use serde::{Deserialize, Serialize};
 use sqlx::types::chrono::{DateTime, NaiveDate, Utc};
 
 use super::EventRow;
+
+/// The microseconds of one hour.
+const HOUR_US: i64 = 3_600_000_000;
 
 /// A quiz scored at or above this counts as aced (`service.py:1096`).
 pub const QUIZ_HIGH_SCORE: f64 = 0.9;
@@ -19,7 +23,13 @@ pub const QUIZ_HIGH_SCORE: f64 = 0.9;
 ///
 /// A bump makes every stored view stale, so the next read replays the whole log,
 /// the way a `projector_version` bump does for the model (D4).
-pub const SESSION_VIEW_VERSION: i64 = 1;
+///
+/// Version 2 adds [`SessionView::lesson_failed_at`] and [`SessionView::last_quiz_ts`]
+/// (D-L7). A stored version-1 view carries neither map, so it reads as stale.
+///
+/// Version 3 replaces the UTC study dates with study hours (D-TZ1). A stored
+/// version-2 view holds the old field, so it reads as stale.
+pub const SESSION_VIEW_VERSION: i64 = 3;
 
 /// The whole-log maps of one tenant, folded once and cached beside the model.
 ///
@@ -75,8 +85,25 @@ pub struct SessionView {
     /// as absent, and the next fold rebuilds the view from the whole log. That
     /// is why migration 0010 needs no backfill.
     pub lesson_failures: BTreeMap<String, BTreeSet<String>>,
-    /// The distinct UTC dates that carry an attempt (`service.py:1099`).
-    pub active_study_days: BTreeSet<NaiveDate>,
+    /// Topic id to the instant of its newest failed `lesson_result`, over the
+    /// whole log (D-L7).
+    ///
+    /// The retry wait of a failed lesson starts here. The `t0` of the topic moves
+    /// on every penalty that a failed review of a prerequisite lands, so it is not
+    /// the instant of the lesson failure. A failed result folds here whether or
+    /// not it names a knowledge point.
+    pub lesson_failed_at: BTreeMap<String, i64>,
+    /// The instant of the newest scored quiz (`quiz_result` that is not
+    /// inconclusive), over the whole log (D-L7).
+    ///
+    /// The quiz retake opens 24 hours after it.
+    pub last_quiz_ts: Option<i64>,
+    /// The distinct hours that carry an attempt, as whole hours since the epoch
+    /// (D-TZ1).
+    ///
+    /// The view keeps no zone. The reader maps each hour to a local day in the zone
+    /// of the learner (see [`SessionView::study_days_in`]).
+    pub active_study_hours: BTreeSet<i64>,
     /// The trailing run of quizzes scored at or above [`QUIZ_HIGH_SCORE`].
     pub quiz_high_score_streak: i64,
     /// Whether any `diagnostic_placed` event stands in the log.
@@ -97,7 +124,9 @@ impl Default for SessionView {
             last_drill_at: BTreeMap::new(),
             closed_task_ids: BTreeSet::new(),
             lesson_failures: BTreeMap::new(),
-            active_study_days: BTreeSet::new(),
+            lesson_failed_at: BTreeMap::new(),
+            last_quiz_ts: None,
+            active_study_hours: BTreeSet::new(),
             quiz_high_score_streak: 0,
             has_diagnostic: false,
         }
@@ -120,6 +149,7 @@ impl SessionView {
             }
             Event::QuizResult(body) if !body.inconclusive => {
                 self.credit(body.xp);
+                self.last_quiz_ts = Some(body.ts.micros());
                 self.quiz_high_score_streak = if body.score >= QUIZ_HIGH_SCORE {
                     self.quiz_high_score_streak.saturating_add(1)
                 } else {
@@ -174,10 +204,11 @@ impl SessionView {
         }
     }
 
-    /// Add the UTC date of an attempt to the active study days.
+    /// Add the hour of an attempt to the active study hours.
     fn record_attempt(&mut self, body: &Attempt) {
-        if let Some(stamp) = DateTime::<Utc>::from_timestamp_micros(body.ts.micros()) {
-            self.active_study_days.insert(stamp.date_naive());
+        if DateTime::<Utc>::from_timestamp_micros(body.ts.micros()).is_some() {
+            self.active_study_hours
+                .insert(body.ts.micros().div_euclid(HOUR_US));
         }
     }
 
@@ -188,11 +219,15 @@ impl SessionView {
             self.learned_at
                 .entry(body.topic.as_str().to_string())
                 .or_insert_with(|| body.ts.micros());
-        } else if let Some(kp) = body.failed_at_kp.as_ref() {
-            self.lesson_failures
-                .entry(body.topic.as_str().to_string())
-                .or_default()
-                .insert(kp.as_str().to_string());
+        } else {
+            self.lesson_failed_at
+                .insert(body.topic.as_str().to_string(), body.ts.micros());
+            if let Some(kp) = body.failed_at_kp.as_ref() {
+                self.lesson_failures
+                    .entry(body.topic.as_str().to_string())
+                    .or_default()
+                    .insert(kp.as_str().to_string());
+            }
         }
         self.credit(body.xp);
     }
@@ -249,10 +284,20 @@ impl SessionView {
         (total * 100.0).round() / 100.0
     }
 
-    /// The active study days, oldest first.
+    /// The distinct local days of `zone` that carry an attempt, oldest first.
+    ///
+    /// Each stored hour maps to the local day of its first instant. A zone whose
+    /// offset is not a whole hour can place an attempt of the first minutes of a day
+    /// on the day before.
     #[must_use]
-    pub fn study_days(&self) -> Vec<NaiveDate> {
-        self.active_study_days.iter().copied().collect()
+    pub fn study_days_in(&self, zone: Tz) -> Vec<NaiveDate> {
+        let days: BTreeSet<NaiveDate> = self
+            .active_study_hours
+            .iter()
+            .filter_map(|hour| hour.checked_mul(HOUR_US))
+            .filter_map(|us| local_day_in(us, zone).ok())
+            .collect();
+        days.into_iter().collect()
     }
 
     /// The next unused session id of `today`: `s_<date><letter>`.

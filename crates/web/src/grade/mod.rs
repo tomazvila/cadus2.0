@@ -122,7 +122,7 @@ use crate::route_prelude::task_request;
 use crate::serve::{
     Open, find, install_next, open, progress_for, record_first_serve, unix_seconds,
 };
-use crate::session::{content, projection_input, write_state};
+use crate::session::{content, projection_input, write_state, zone_in};
 pub(crate) use crate::session::{db_failed, store};
 use crate::state::{
     Content, INVALID_REQUEST, STATE_UNAVAILABLE, ServedProblem, TaskProgress, WebState,
@@ -138,7 +138,7 @@ mod proof_score;
 mod quiz;
 mod reply;
 mod review;
-pub use landing::land_accepted;
+pub use landing::{RefusedLanding, land_accepted, land_refused};
 pub use proof::proof_continue;
 pub use quiz::result as quiz_result;
 mod route;

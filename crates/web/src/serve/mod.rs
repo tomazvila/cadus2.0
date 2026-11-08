@@ -80,8 +80,9 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use crate::route_prelude::*;
 use crate::session::{
-    INTERNAL_ERROR, Rollover, begin, compose_plan, content, now_pair, projection_input, read_state,
-    readiness_of, rolled_over, view_for_open_session, write_state,
+    INTERNAL_ERROR, Rollover, begin, compose_plan, content, defer_rollover, now_pair,
+    projection_input, read_state, readiness_of, rolled_over, view_for_open_session, write_state,
+    zone_in,
 };
 use crate::state::Content;
 use crate::state::{
@@ -249,11 +250,12 @@ pub(crate) async fn open(
     now: Timestamp,
     lock: bool,
 ) -> Result<Open, ApiError> {
-    let input = projection_input(content, now);
     let mut tx = begin(state, user_id).await?;
     if lock {
         store(state, lock_web_state(&mut tx, user_id)).await?;
     }
+    let zone = zone_in(state, content, &mut tx, user_id).await?;
+    let input = projection_input(content, &zone, now);
     let projection = store(state, project_current(&mut tx, user_id, &input)).await?;
     let mut view = projection.view;
     let session = view.current_session.clone().ok_or_else(no_open_session)?;
@@ -262,20 +264,23 @@ pub(crate) async fn open(
     let events = view_for_open_session(state, &mut tx, user_id, &mut view, &session).await?;
     let mut scratch = read_state(&state.db, &mut tx, user_id).await?;
     // The day rollover. A write route of a session left open on an earlier day
-    // closes it and opens today's, commits, and answers `409
+    // closes it, opens today's, commits, and answers `409
     // session_rolled_over`: the task id of the request names the closed
     // session, and the client loads the new plan.
     if lock {
         let rollover = Rollover {
             state,
             content,
+            zone: &zone,
             user_id,
             view: &view,
             session: &session,
             scratch: &scratch,
             now,
         };
-        if rollover.is_due(&mut tx).await? {
+        // An answer grades first and rolls over second (`session::answer`), so
+        // it passes the stale session on to the grade path.
+        if rollover.is_due(&mut tx).await? && !defer_rollover(&session) {
             rollover.roll(&mut tx).await?;
             tx.commit().await.map_err(db_failed)?;
             return Err(rolled_over());
@@ -285,7 +290,15 @@ pub(crate) async fn open(
     // The readiness of D-F5, read in the SAME transaction: the plan these three
     // routes look a task up in is the plan `GET /api/session/plan` listed.
     let readiness = readiness_of(state, content, &mut tx).await?;
-    let mut plan = compose_plan(content, &view, &projection.model, &session, now, &readiness);
+    let mut plan = compose_plan(
+        content,
+        zone.tz(),
+        &view,
+        &projection.model,
+        &session,
+        now,
+        &readiness,
+    );
     restore_session_tasks(
         &mut plan,
         &scratch,

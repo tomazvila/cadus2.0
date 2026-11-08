@@ -19,9 +19,13 @@ use tower::ServiceExt;
 use super::{LESSON, PROBLEM_ID, addition_curriculum, present_session};
 
 /// The state of a test, on the `cadus_app` pool of `db`, with `arena` loaded.
+///
+/// No worker runs in these tests, so a wrong answer is a decided miss at once.
+/// The background check is off here (D-L6); [`checked_app`] turns it on.
 pub fn state_with_content(db: &TestDb, arena: Curriculum) -> AppState {
     AppState::new(Db::new(db.app.clone(), DEFAULT_CLIENT_TIMEOUT_MS))
         .with_content(Arc::new(super::open_content(arena)))
+        .with_background_check(false)
 }
 
 /// The router of a test, with `arena` loaded.
@@ -156,6 +160,12 @@ pub fn holds(text: &str, line: &str) {
 /// prerequisite loaded.
 pub fn lesson_app(db: &TestDb) -> Router {
     app_with_content(db, addition_curriculum(Vec::new()))
+}
+
+/// The same router with the background equivalence check ON: a wrong answer
+/// waits for the verdict of the check (D-L6).
+pub fn checked_app(db: &TestDb) -> Router {
+    create_app(state_with_content(db, addition_curriculum(Vec::new())).with_background_check(true))
 }
 
 /// Answer the live problem of the `addition` lesson with `given`.

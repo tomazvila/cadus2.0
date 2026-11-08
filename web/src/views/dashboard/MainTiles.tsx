@@ -3,13 +3,18 @@ import { Stat } from '@/components/primitives';
 import { num } from '@/lib/format';
 import type { StatusResponse } from '@/api/types';
 
-/** The one muted line under the tiles, when the streak needs it. */
-function streakNote(streak: number, due: number, today: number): string | null {
-  if (streak === 0 && due > 0) return 'Answer one problem today to start a streak.';
-  if (streak > 0 && today === 0) {
-    return `Answer one problem today to keep your streak at ${streak} ${streak === 1 ? 'day' : 'days'}.`;
+/** The one muted line under the tiles, when the streak needs it. A day counts when its points reach the daily goal. */
+export function streakNote(streak: number, due: number, today: number, goal: number): string | null {
+  if (goal <= 0 || today >= goal) return null;
+  if (streak === 0) {
+    return due > 0 ? `Reach your daily goal of ${goal} points today to start a streak.` : null;
   }
-  return null;
+  const days = `${streak} ${streak === 1 ? 'day' : 'days'}`;
+  if (today <= 0) return `Reach your daily goal of ${goal} points today to keep your streak at ${days}.`;
+  const left = goal - today;
+  return left === 1
+    ? `1 more point today keeps your streak at ${days}.`
+    : `${left} more points today keep your streak at ${days}.`;
 }
 
 export interface MainTilesProps {
@@ -22,7 +27,7 @@ export function MainTiles({ status, finishBy, finishTitle }: MainTilesProps) {
   const due = num(status.due_reviews);
   const streak = num(status.xp.streak_days);
   const ungraded = num(status.ungraded);
-  const note = streakNote(streak, due, num(status.xp.today));
+  const note = streakNote(streak, due, num(status.xp.today), num(status.xp.goal));
   const them = ungraded === 1 ? 'this answer' : 'these answers';
   return (
     <>

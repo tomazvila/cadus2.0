@@ -11,9 +11,10 @@
 
 use axum::Json;
 use axum::http::StatusCode;
+use cadus_core::numeric::{Tz, to_datetime};
 use cadus_core::selector::{
     QUIZ_LENGTHS, QuizRequest, SeededSampler, paper_form, quiz_composer_for,
-    quiz_retake_available_at, quiz_task_named, utc_date,
+    quiz_retake_available_at, quiz_task_named,
 };
 use serde_json::{Value, json};
 
@@ -97,6 +98,24 @@ fn round_body(
     body
 }
 
+/// "today at 18:35 UTC", "tomorrow at 18:35 UTC", or "on 14 Oct at 18:35 UTC".
+///
+/// The instant reads in the zone of the learner (D-TZ1). It is
+/// the same form as `reopensText` in the SPA. An instant that `chrono` does not
+/// represent reads "soon".
+pub(super) fn reopens_text(at_us: i64, now_us: i64, tz: Tz) -> String {
+    let (Ok(at), Ok(now)) = (to_datetime(at_us), to_datetime(now_us)) else {
+        return "soon".to_owned();
+    };
+    let (at, now) = (at.with_timezone(&tz), now.with_timezone(&tz));
+    let time = at.format("%H:%M %Z");
+    match (at.date_naive() - now.date_naive()).num_days() {
+        0 => format!("today at {time}"),
+        1 => format!("tomorrow at {time}"),
+        _ => format!("on {} at {time}", at.format("%-d %b")),
+    }
+}
+
 /// Start a quiz round. `422 invalid_request` for a bad length or scope,
 /// `409 quiz_retake_wait`, `409 no_course`, or `409 no_topics_for_round`.
 /// A paper body answers `422 invalid_request` for a topic that is no exam set.
@@ -130,15 +149,16 @@ pub async fn start_round(req: Ready, body: Option<Json<Value>>) -> Reply {
     // A paper waits per exam set (D-VBE3); any other round waits as before.
     let wait = match paper.as_deref() {
         Some(set) => paper_wait(&req, &mut tx, set).await?,
-        None => quiz_retake_available_at(Some(&model.quiz)),
+        None => quiz_retake_available_at(Some(&model.quiz), projection.view.last_quiz_ts),
     };
     if let Some(at) = wait
-        && utc_date(req.now.micros()).is_some_and(|today| today < at)
+        && req.now.micros() < at
     {
+        let when = reopens_text(at, req.now.micros(), req.zone.tz());
         return Err(ApiError::new(
             StatusCode::CONFLICT,
             "quiz_retake_wait",
-            format!("You can try another quiz on {at}. A quiz under 80% waits one day."),
+            format!("You can try another quiz {when}. A quiz under 80% waits 24 hours."),
         ));
     }
     let graph = req.graph();

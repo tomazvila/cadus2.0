@@ -17,11 +17,19 @@ use super::{CORE_BONUS, DAY_US};
 /// When a failed frontier lesson may be retried, in UTC microseconds
 /// (`_retry_available_at`, `selector.py:402-417`).
 ///
+/// The wait starts at `failed_at`, the instant of the newest lesson failure of
+/// the topic. A penalty from the failed review of a prerequisite moves `t0` but
+/// not this instant. If the caller knows no failure instant, the wait starts at
+/// `t0`.
+///
 /// `None` when the topic records no lesson failure, or when the sum leaves the
 /// representable range.
 #[must_use]
-pub fn retry_available_at(state: &TopicState, cfg: &Config) -> Option<i64> {
-    let t0 = state.t0?.micros();
+pub fn retry_available_at(state: &TopicState, cfg: &Config, failed_at: Option<i64>) -> Option<i64> {
+    let t0 = match failed_at {
+        Some(at) => at,
+        None => state.t0?.micros(),
+    };
     let failed = state
         .kp_progress
         .values()
@@ -38,8 +46,8 @@ pub fn retry_available_at(state: &TopicState, cfg: &Config) -> Option<i64> {
 /// Whether a frontier topic is blocked by a lesson-fail retry delay
 /// (`in_retry_delay`, `selector.py:420-423`).
 #[must_use]
-pub fn in_retry_delay(state: &TopicState, cfg: &Config, t_us: i64) -> bool {
-    retry_available_at(state, cfg).is_some_and(|at| t_us < at)
+pub fn in_retry_delay(state: &TopicState, cfg: &Config, t_us: i64, failed_at: Option<i64>) -> bool {
+    retry_available_at(state, cfg, failed_at).is_some_and(|at| t_us < at)
 }
 
 /// The due review topics, SORTED (`due_reviews`, `selector.py:431-454`).
@@ -200,6 +208,31 @@ mod tests {
     use crate::fire::testing::{DAY_US, T_US, graph, learned, topic};
 
     #[test]
+    fn the_retry_wait_starts_at_the_lesson_failure_and_not_at_a_later_t0() {
+        let cfg = Config::default();
+        let delay = cfg.lesson.retry_delay_days * DAY_US;
+        let mut failed = TopicState {
+            // A penalty of a failed prerequisite review moved t0 forward.
+            t0: Some(Timestamp::from_micros(T_US + delay / 2)),
+            ..TopicState::default()
+        };
+        failed
+            .kp_progress
+            .insert("kp1".to_owned(), KpProgress::FailedOnce);
+        assert_eq!(
+            retry_available_at(&failed, &cfg, Some(T_US)),
+            Some(T_US + delay)
+        );
+        assert!(!in_retry_delay(&failed, &cfg, T_US + delay, Some(T_US)));
+        // Without a failure instant the wait falls back to t0.
+        assert_eq!(
+            retry_available_at(&failed, &cfg, None),
+            Some(T_US + delay / 2 + delay)
+        );
+        assert!(in_retry_delay(&failed, &cfg, T_US + delay, None));
+    }
+
+    #[test]
     fn the_review_side_orders_and_prices_the_topics() {
         let cfg = Config::default();
         let tree = graph(vec![
@@ -214,10 +247,10 @@ mod tests {
         failed
             .kp_progress
             .insert("kp1".to_owned(), KpProgress::FailedOnce);
-        assert!(in_retry_delay(&failed, &cfg, T_US));
-        assert!(!in_retry_delay(&failed, &cfg, T_US + 2 * DAY_US));
-        assert_eq!(retry_available_at(&TopicState::default(), &cfg), None);
-        assert_eq!(retry_available_at(&learned(0.5), &cfg), None);
+        assert!(in_retry_delay(&failed, &cfg, T_US, None));
+        assert!(!in_retry_delay(&failed, &cfg, T_US + 2 * DAY_US, None));
+        assert_eq!(retry_available_at(&TopicState::default(), &cfg, None), None);
+        assert_eq!(retry_available_at(&learned(0.5), &cfg, None), None);
 
         let states: BTreeMap<String, TopicState> = [
             ("a".to_owned(), learned(0.5)),

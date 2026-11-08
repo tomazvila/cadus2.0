@@ -4,7 +4,10 @@ use super::*;
 use crate::event::Event;
 use crate::fire::testing::{graph, topic};
 use crate::projector::{ProjectionInput, project, project_incremental};
+use chrono_tz::Tz;
 use serde_json::json;
+
+const DAY_US: i64 = 86_400_000_000;
 
 fn item(id: &str) -> super::super::IntegratedItem {
     serde_json::from_value(json!({
@@ -30,11 +33,16 @@ fn delayed_transfer_waits_seven_days_and_requires_an_unseen_authored_item() {
     let items = IntegratedSet::from_items(vec![item("source"), item("fresh")]);
     assert!(
         state
-            .task(&items, "s2", Timestamp::from_micros(8 * DAY_US - 1))
+            .task(
+                &items,
+                "s2",
+                Timestamp::from_micros(8 * DAY_US - 1),
+                Tz::UTC
+            )
             .is_none()
     );
     let due = state
-        .task(&items, "s2", Timestamp::from_micros(8 * DAY_US))
+        .task(&items, "s2", Timestamp::from_micros(8 * DAY_US), Tz::UTC)
         .unwrap();
     assert_eq!(due.integrated_item_id.as_deref(), Some("fresh"));
     assert_eq!(due.integrated_assessment_of.as_deref(), Some("source"));
@@ -42,7 +50,7 @@ fn delayed_transfer_waits_seven_days_and_requires_an_unseen_authored_item() {
     state.seen.insert(item("fresh").digest());
     assert!(
         state
-            .task(&items, "s2", Timestamp::from_micros(8 * DAY_US))
+            .task(&items, "s2", Timestamp::from_micros(8 * DAY_US), Tz::UTC)
             .is_none()
     );
 }
@@ -104,12 +112,12 @@ fn full_and_incremental_replay_preserve_pinned_assessment_and_receipt() {
     }
     let task = full
         .integrated_journey
-        .task(&items, "s2", input.now)
+        .task(&items, "s2", input.now, Tz::UTC)
         .unwrap();
     assert_eq!(task.task_id, "t2");
     assert!(
         full.integrated_journey
-            .task(&items, "s3", input.now)
+            .task(&items, "s3", input.now, Tz::UTC)
             .is_none()
     );
 }

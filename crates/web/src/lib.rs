@@ -70,12 +70,13 @@ pub mod security;
 pub mod serve;
 pub mod session;
 pub mod state;
+pub mod zone;
 
 use std::sync::Arc;
 
 use axum::Router;
 use axum::middleware::{from_fn, from_fn_with_state};
-use axum::routing::{get, post};
+use axum::routing::{get, post, put};
 use cadus_store::{Db, RoleInfo, StoreError, bounded};
 
 use crate::auth::oauth::OAuthConfig;
@@ -141,6 +142,14 @@ pub struct AppState {
     /// The binary turns it on. The library default keeps it off, so a test
     /// that seeds a session at a fixed past instant keeps that session open.
     pub day_rollover: bool,
+    /// Whether a wrong answer waits for the background equivalence check
+    /// (D-L6).
+    ///
+    /// The binary runs with it on, because the worker settles every job. A
+    /// process with no worker leaves it off: a wrong answer is then a decided
+    /// miss at once, and no job is queued. A test that does not run the
+    /// worker turns it off for the same reason.
+    pub background_check: bool,
 }
 
 impl AppState {
@@ -158,7 +167,15 @@ impl AppState {
             diagnosis: Arc::new(DiagnosisHub::new()),
             admin: None,
             day_rollover: false,
+            background_check: true,
         }
+    }
+
+    /// The same state with the background equivalence check on or off.
+    #[must_use]
+    pub fn with_background_check(mut self, on: bool) -> Self {
+        self.background_check = on;
+        self
     }
 
     /// The same state with the day rollover on or off.
@@ -253,13 +270,15 @@ pub fn create_app(state: AppState) -> Router {
         .route("/api/session/plan", get(session::session_plan))
         .route("/api/quiz/round", post(session::start_round))
         .route("/api/goal/xp", post(session::set_xp_goal))
+        // D-TZ1: the browser reports the time zone of the learner.
+        .route("/api/settings/timezone", put(session::set_timezone))
         // Unit U7, spec section 11. The same rule: before the three layers.
         .route("/api/task/{task_id}/serve", post(serve::serve))
         .route("/api/task/{task_id}/teach", post(serve::teach))
         .route("/api/task/{task_id}/teach/check", post(serve::teach_check))
         .route("/api/task/{task_id}/hint", post(serve::hint))
         // Unit U8, spec section 11. The same rule: before the three layers.
-        .route("/api/task/{task_id}/answer", post(grade::answer))
+        .route("/api/task/{task_id}/answer", post(session::answer))
         // D-PR1: a passed written proof closes its lesson knowledge point.
         .route(
             "/api/task/{task_id}/proof/continue",

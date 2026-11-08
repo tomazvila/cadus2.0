@@ -24,7 +24,8 @@ use cadus_core::projector::{
     PROJECTOR_VERSION, ProjectionInput, blob_digest, canonical_blob, project, project_incremental,
 };
 use common::events::{
-    assert_same_blob, event, fixture, fold, input, live_oracle_blob, oracle_stamp, stream,
+    assert_same_blob, event, fixture, fold, input, input_for, live_oracle_blob, oracle_stamp,
+    stream,
 };
 
 /// The 1.0 fold of `stream_1.jsonl`, as the SHA-256 of the canonical blob with
@@ -97,10 +98,10 @@ fn the_blob_of_stream_1_is_the_committed_model_byte_for_byte() {
 #[test]
 fn the_fold_stamps_the_projector_version_and_the_config_hash() {
     // Integrated KP evidence changes the fold; the stamp invalidates older caches.
-    assert_eq!(PROJECTOR_VERSION, 10);
+    assert_eq!(PROJECTOR_VERSION, 11);
     let events = stream("stream_1.jsonl");
     let model = project(&events, &input()).expect("the fold succeeds");
-    assert_eq!(model.projector_version, Some(10));
+    assert_eq!(model.projector_version, Some(11));
     assert_eq!(model.config_hash.as_deref(), Some(CONFIG_HASH));
     // The parity comparison restamps the model with the 1.0 version and nothing else.
     assert_eq!(fold(&events).projector_version, Some(3));
@@ -169,8 +170,9 @@ const COVERAGE_DIGEST_NEW_YORK: &str =
 const COVERAGE_EVENTS: usize = 33;
 
 fn coverage_fold(tz: Option<&str>) -> LearnerModel {
-    let input = input().with_timezone(tz);
-    oracle_stamp(project(&stream("stream_u3_coverage.jsonl"), &input).expect("the fold succeeds"))
+    let events = stream("stream_u3_coverage.jsonl");
+    let input = input_for(&events).with_timezone(tz);
+    oracle_stamp(project(&events, &input).expect("the fold succeeds"))
 }
 
 #[test]
@@ -366,7 +368,7 @@ fn incremental_matches_full_replay_at_the_same_splits_as_one_point_zero() {
     assert_eq!(blob_digest(&fold(&events)).unwrap(), coverage_full_digest());
 
     let mut diverging: Vec<usize> = Vec::new();
-    for_each_split(&events, &input(), |split, incremental, full| {
+    for_each_split(&events, &input_for(&events), |split, incremental, full| {
         if canonical_blob(incremental).unwrap() != canonical_blob(full).unwrap() {
             diverging.push(split);
         }
@@ -383,7 +385,7 @@ fn the_diverging_splits_land_on_the_same_model_one_point_zero_lands_on() {
     assert_eq!(events.len(), COVERAGE_EVENTS);
     let full = coverage_full_digest();
 
-    for_each_split(&events, &input(), |split, incremental, _| {
+    for_each_split(&events, &input_for(&events), |split, incremental, _| {
         let actual = blob_digest(incremental).unwrap();
         let expected = coverage_incremental_digest(split).unwrap_or_else(|| full.clone());
         assert_eq!(

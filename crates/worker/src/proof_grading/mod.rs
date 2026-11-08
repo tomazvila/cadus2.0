@@ -30,7 +30,6 @@ pub mod prompt;
 use std::sync::Arc;
 use std::time::Duration;
 
-use cadus_core::config::Config;
 use cadus_core::curriculum::Curriculum;
 use cadus_core::event::{
     AttemptOutcome, Event, Regraded, RegradedAttempt, SchemaVersion, Slug, Timestamp, WorkQuality,
@@ -40,7 +39,7 @@ use cadus_store::proof_grading::{
     self, Claimed, Grading, JOB_CAPPED, JOB_DONE, JOB_FAILED, JOB_PENDING, JobPayload,
     PAYLOAD_VERSION,
 };
-use cadus_store::state::{append_event, project_and_save};
+use cadus_store::state::append_event;
 use cadus_store::{Db, bounded};
 use serde_json::json;
 use sqlx::types::Uuid;
@@ -434,9 +433,8 @@ async fn fold_verdict(
         .to_owned(),
     });
     append_event(tx, claimed.user_id, &event, None).await?;
-    let cfg = Config::default();
-    let input = cadus_core::projector::ProjectionInput::new(curriculum, &cfg, now);
-    project_and_save(tx, claimed.user_id, &input, None).await?;
+    // D-TZ1: the fold reads the day boundary of the learner.
+    crate::refold::refold(tx, claimed.user_id, curriculum, now).await?;
     Ok(())
 }
 

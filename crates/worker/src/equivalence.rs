@@ -13,6 +13,12 @@
 //!    learner's log for an EQUIVALENT answer (C2: the log is append-only;
 //!    nothing is edited), the model refold, and the settle.
 //!
+//! A REFUSED verdict appends a `regraded` event with the outcome `incorrect`
+//! (D-L6). The web tier records an answer that waits for this check as
+//! `ungraded`, so the refusal is the event that makes it a decided miss. A
+//! daily-cap refusal and a model failure append nothing: the attempt stays
+//! `ungraded`, and an outage is never a miss (D-F2).
+//!
 //! A model failure is never an error of the process: it ends in `failed`
 //! (after [`MAX_ATTEMPTS`] claims) and the learner keeps the deterministic
 //! verdict. The OpenRouter fallback stays OFF: this job reaches the endpoint
@@ -26,7 +32,6 @@
 
 use std::sync::Arc;
 
-use cadus_core::config::Config;
 use cadus_core::curriculum::Curriculum;
 use cadus_core::event::{
     AttemptOutcome, Event, Regraded, RegradedAttempt, SchemaVersion, Slug, Timestamp, WorkQuality,
@@ -35,7 +40,7 @@ use cadus_model_client::{Attempt, EquivalenceClient, Question, Usage};
 use cadus_store::equivalence::{
     self, JOB_CAPPED, JOB_DONE, JOB_FAILED, JOB_PENDING, JobPayload, PAYLOAD_VERSION, Verdict,
 };
-use cadus_store::state::{append_event, project_and_save};
+use cadus_store::state::append_event;
 use cadus_store::{Db, bounded};
 use serde_json::json;
 use sqlx::types::Uuid;
@@ -71,8 +76,14 @@ const CALL_BUDGET: std::time::Duration = std::time::Duration::from_secs(60);
 /// The one reason the fold's correction names.
 pub const FOLD_REASON: &str = "the local model accepted the answer as equivalent";
 
+/// The reason of the correction for a refused answer.
+pub const REFUSE_REASON: &str = "the local model refused the answer as not equivalent";
+
 /// The one grader note the correction carries.
-pub const FOLD_NOTE: &str = "equivalence (background model)";
+pub const FOLD_NOTE: &str = equivalence::NOTE_ACCEPTED;
+
+/// The grader note of the correction for a refused answer.
+pub const REFUSE_NOTE: &str = equivalence::NOTE_REFUSED;
 
 /// The configured job: the model client, and the curriculum the fold reads.
 #[derive(Debug)]
@@ -126,7 +137,7 @@ pub enum Outcome {
     Idle,
     /// The model accepted the answer; the fold appended the correction.
     Accepted,
-    /// The model refused the answer; the deterministic wrong stands.
+    /// The model refused the answer; the fold appended the `incorrect` correction.
     Refused,
     /// The daily cap refused the call.
     Capped,
@@ -435,23 +446,18 @@ async fn land_inner(
     )
     .await?;
     let document = serde_json::to_value(verdict).unwrap_or_else(|_| json!({}));
-    if !verdict.equivalent {
-        equivalence::settle(&mut **tx, claimed.id, JOB_DONE, Some(&document)).await?;
-        return Ok(());
-    }
-    // The attempt names its task and topic; read them from the log.
-    let target = sqlx::query!(
-        r#"
-        SELECT payload->>'task_id' AS "task_id!",
-               payload->>'topic'   AS "topic!"
-          FROM events
-         WHERE user_id = $1 AND attempt_id = $2 AND type = 'attempt'
-         ORDER BY seq
-         LIMIT 1
-        "#,
-        claimed.user_id,
-        claimed.attempt_id,
+    // The attempt names its task and topic; read them from the log. A refused
+    // answer keeps the tags and the tier of its deterministic grade.
+    // A runtime query: the tags and the tier are optional columns of the JSON.
+    let target = sqlx::query_as::<_, TargetRow>(
+        "SELECT payload->>'task_id', payload->>'topic', payload->'error_tags', \
+                payload->>'work_quality' \
+           FROM events \
+          WHERE user_id = $1 AND attempt_id = $2 AND type = 'attempt' \
+          ORDER BY seq LIMIT 1",
     )
+    .bind(claimed.user_id)
+    .bind(&claimed.attempt_id)
     .fetch_optional(&mut **tx)
     .await?;
     let Some(target) = target else {
@@ -461,26 +467,35 @@ async fn land_inner(
         equivalence::settle(&mut **tx, claimed.id, JOB_DONE, Some(&document)).await?;
         return Ok(());
     };
-    let Ok(topic) = Slug::new(&target.topic) else {
+    let Ok(topic) = Slug::new(&target.1) else {
         return Err(WorkerError::Config(format!(
             "equivalence: the attempt topic {:?} is not a slug",
-            target.topic
+            target.1
         )));
     };
-    let reason = format!("{}: {}", FOLD_REASON, verdict.reason);
-    let event = Event::Regraded(Regraded {
-        ts,
-        session: None,
-        v: SchemaVersion::current(),
-        task_id: target.task_id,
-        topic,
-        attempts: vec![RegradedAttempt {
+    let attempt = if verdict.equivalent {
+        RegradedAttempt {
             attempt_id: claimed.attempt_id.clone(),
             outcome: Some(AttemptOutcome::Correct),
             work_quality: WorkQuality::NearlyPerfect,
             error_tags: Vec::new(),
             grader_note: Some(FOLD_NOTE.to_owned()),
-        }],
+        }
+    } else {
+        refused_attempt(&claimed.attempt_id, target.2.as_ref(), target.3.as_deref())
+    };
+    let reason = if verdict.equivalent {
+        format!("{}: {}", FOLD_REASON, verdict.reason)
+    } else {
+        format!("{}: {}", REFUSE_REASON, verdict.reason)
+    };
+    let event = Event::Regraded(Regraded {
+        ts,
+        session: None,
+        v: SchemaVersion::current(),
+        task_id: target.0,
+        topic,
+        attempts: vec![attempt],
         quality_tier: None,
         xp: None,
         reason,
@@ -491,11 +506,37 @@ async fn land_inner(
     // matches what the web tier builds.
     append_event(tx, claimed.user_id, &event, None).await?;
     let now = Timestamp::from_micros(Utc::now().timestamp_micros());
-    let cfg = Config::default();
-    let input = cadus_core::projector::ProjectionInput::new(&job.curriculum, &cfg, now);
-    project_and_save(tx, claimed.user_id, &input, None).await?;
+    // D-TZ1: the fold reads the day boundary of the learner.
+    crate::refold::refold(tx, claimed.user_id, &job.curriculum, now).await?;
     equivalence::settle(&mut **tx, claimed.id, JOB_DONE, Some(&document)).await?;
     Ok(())
+}
+
+/// The task, the topic, the tags and the tier of one stored attempt.
+type TargetRow = (String, String, Option<serde_json::Value>, Option<String>);
+
+/// The correction of a refused answer: a decided miss (D-L6).
+///
+/// The tags and the tier of the deterministic grade stay as the attempt
+/// holds them.
+fn refused_attempt(
+    attempt_id: &str,
+    error_tags: Option<&serde_json::Value>,
+    work_quality: Option<&str>,
+) -> RegradedAttempt {
+    let tags = error_tags
+        .and_then(|value| serde_json::from_value::<Vec<String>>(value.clone()).ok())
+        .unwrap_or_default();
+    let tier = work_quality
+        .and_then(|name| serde_json::from_value::<WorkQuality>(json!(name)).ok())
+        .unwrap_or(WorkQuality::Poor);
+    RegradedAttempt {
+        attempt_id: attempt_id.to_owned(),
+        outcome: Some(AttemptOutcome::Incorrect),
+        work_quality: tier,
+        error_tags: tags,
+        grader_note: Some(REFUSE_NOTE.to_owned()),
+    }
 }
 
 /// A report of a pass that did not accept.
@@ -517,4 +558,27 @@ async fn settle_failed(
     equivalence::settle(db.pool(), claimed.id, JOB_FAILED, Some(&document))
         .await
         .map_err(WorkerError::from)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_refused_answer_becomes_a_decided_miss_that_keeps_its_tags_and_tier() {
+        let tags = json!(["sign_error"]);
+        let fixed = refused_attempt("t-1", Some(&tags), Some("nearly_passable"));
+        assert_eq!(fixed.outcome, Some(AttemptOutcome::Incorrect));
+        assert_eq!(fixed.error_tags, vec!["sign_error".to_owned()]);
+        assert_eq!(fixed.work_quality, WorkQuality::NearlyPassable);
+        assert_eq!(fixed.grader_note.as_deref(), Some(REFUSE_NOTE));
+    }
+
+    #[test]
+    fn a_refused_answer_with_no_stored_tier_reads_poor() {
+        let fixed = refused_attempt("t-1", None, None);
+        assert_eq!(fixed.outcome, Some(AttemptOutcome::Incorrect));
+        assert!(fixed.error_tags.is_empty());
+        assert_eq!(fixed.work_quality, WorkQuality::Poor);
+    }
 }

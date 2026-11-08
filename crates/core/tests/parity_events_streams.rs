@@ -20,7 +20,7 @@ use cadus_core::learner::TopicState;
 use cadus_core::projector::{
     Projector, apply_regrades, blob_digest, canonical_blob, project, project_incremental,
 };
-use common::events::{cfg, input, labeled_difference, oracle_stamp, stream, tree};
+use common::events::{cfg, input_for, labeled_difference, oracle_stamp, stream, tree};
 use common::parity::{GOAL, StreamDigests, assert_folds_to, fold_in, incremental_row, row};
 
 /// The non-UTC zone the digests file carries beside UTC.
@@ -85,7 +85,7 @@ fn check_incremental(number: usize) {
     let entry = row(number);
     let carry = incremental_row(number);
     let events = stream(&entry.stream);
-    let input = input().with_goal(GOAL);
+    let input = input_for(&events).with_goal(GOAL);
     let full_model = oracle_stamp(project(&events, &input).expect("the fold succeeds"));
     let full = canonical_blob(&full_model).expect("the blob builds");
     assert_eq!(

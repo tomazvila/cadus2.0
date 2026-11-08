@@ -346,13 +346,17 @@ impl Projector<'_> {
         self.remediation.push((ts, event.kind.clone(), targets));
     }
 
-    /// `goal_set`: the latest valid goal in the log sets the streak goal.
+    /// `goal_set`: the latest valid goal in the log is the current goal.
+    ///
+    /// The handler also records `(ts, goal)`, so the streak judges a past day
+    /// against the goal in force at the end of that day.
     ///
     /// A value outside `MIN_XP_GOAL..=MAX_XP_GOAL` keeps the current goal. The goal is a
     /// light index, so the handler ignores `apply_fire`.
-    pub(super) fn on_goal_set(&mut self, event: &GoalSet) {
+    pub(super) fn on_goal_set(&mut self, event: &GoalSet, ts: i64) {
         if (MIN_XP_GOAL..=MAX_XP_GOAL).contains(&event.goal) {
             self.goal = event.goal;
+            self.goal_history.push((ts, event.goal));
         }
     }
 

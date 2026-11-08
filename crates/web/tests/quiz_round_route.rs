@@ -244,11 +244,71 @@ async fn a_start_during_the_retake_wait_answers_409() {
         let (status, body) = start(&app, user, json!({"length": 5, "scope": "all"})).await;
         assert_eq!(status, StatusCode::CONFLICT, "{body}");
         assert_eq!(body["error"]["code"], "quiz_retake_wait");
-        assert!(
-            body["error"]["message"]
-                .as_str()
-                .unwrap()
-                .contains("waits one day")
+        // The retake opens 24 hours after the failed quiz, on the same clock time of
+        // the next day.
+        let opens =
+            sqlx::types::chrono::DateTime::from_timestamp_micros(now_us + 24 * 3_600_000_000)
+                .unwrap();
+        assert_eq!(
+            body["error"]["message"],
+            format!(
+                "You can try another quiz tomorrow at {}. A quiz under 80% waits 24 hours.",
+                opens.format("%H:%M UTC")
+            )
+        );
+    })
+    .await;
+}
+
+/// D-TZ1: the retake line prints the time in the zone of the learner. Tokyo has a fixed
+/// offset of nine hours, so the expected text is a literal rule: the clock time of the
+/// failed quiz plus nine hours, with the zone letters of the zone.
+#[tokio::test]
+async fn the_retake_wait_prints_the_local_time_of_the_learner_zone() {
+    TestDb::with(|db| async move {
+        let app = app(&db);
+        let user = learner(&db, "round-wait-zone@example.com", TOPICS).await;
+        sqlx::query(
+            "INSERT INTO user_settings (user_id, settings, timezone) VALUES ($1, '{}'::jsonb, $2)",
+        )
+        .bind(user)
+        .bind("Asia/Tokyo")
+        .execute(&db.admin)
+        .await
+        .unwrap();
+        let now_us = (now_secs() * 1_000_000.0) as i64;
+        let result = Event::QuizResult(QuizResult {
+            inconclusive: false,
+            ts: Timestamp::from_micros(now_us),
+            session: Some(SESSION.to_owned()),
+            v: SchemaVersion::current(),
+            quiz_id: "earlier".to_owned(),
+            score: 0.5,
+            per_topic: Vec::new(),
+            xp: 0.0,
+        });
+        seed_event(
+            &db,
+            user,
+            100,
+            now_us,
+            SESSION,
+            serde_json::to_value(result).unwrap(),
+        )
+        .await;
+        let (status, body) = start(&app, user, json!({"length": 5, "scope": "all"})).await;
+        assert_eq!(status, StatusCode::CONFLICT, "{body}");
+        assert_eq!(body["error"]["code"], "quiz_retake_wait");
+        let opens = sqlx::types::chrono::DateTime::from_timestamp_micros(
+            now_us + 24 * 3_600_000_000 + 9 * 3_600_000_000,
+        )
+        .unwrap();
+        assert_eq!(
+            body["error"]["message"],
+            format!(
+                "You can try another quiz tomorrow at {}. A quiz under 80% waits 24 hours.",
+                opens.format("%H:%M JST")
+            )
         );
     })
     .await;

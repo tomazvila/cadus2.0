@@ -16,7 +16,7 @@ use cadus_core::learner::LearnerModel;
 use cadus_core::projector::{blob_digest, canonical_blob, project};
 
 use super::events::{
-    first_difference, fixture, input, oracle_blob, oracle_stamp, repo_root, stream,
+    first_difference, fixture, input_for, oracle_blob, oracle_stamp, repo_root, stream,
 };
 
 /// The daily XP goal the oracle folds with.
@@ -172,7 +172,7 @@ pub fn row(number: usize) -> &'static StreamDigests {
 
 /// The full replay of `events` in `tz`, with the default config.
 pub fn fold_in(events: &[Event], tz: Option<&str>) -> LearnerModel {
-    let input = input().with_timezone(tz).with_goal(GOAL);
+    let input = input_for(events).with_timezone(tz).with_goal(GOAL);
     oracle_stamp(project(events, &input).expect("the fold succeeds"))
 }
 

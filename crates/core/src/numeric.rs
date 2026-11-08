@@ -16,7 +16,7 @@
 //! parameter.
 
 use chrono::{DateTime, NaiveDate, NaiveDateTime, Utc};
-use chrono_tz::Tz;
+pub use chrono_tz::Tz;
 use thiserror::Error;
 
 use crate::curriculum::python_repr_f64;
@@ -191,6 +191,12 @@ pub fn resolve_timezone(tz: Option<&str>) -> Result<Tz, TimeError> {
     }
 }
 
+/// The zone named `tz`, or UTC when `tz` is `None` or names no known zone.
+#[must_use]
+pub fn zone_or_utc(tz: Option<&str>) -> Tz {
+    resolve_timezone(tz).unwrap_or(Tz::UTC)
+}
+
 /// Convert a UTC microsecond instant to a `chrono` date-time.
 ///
 /// # Errors
@@ -224,6 +230,18 @@ pub fn from_naive_utc(naive: NaiveDateTime) -> i64 {
 pub fn local_day(us: i64, tz: Option<&str>) -> Result<NaiveDate, TimeError> {
     let zone = resolve_timezone(tz)?;
     local_day_in(us, zone)
+}
+
+/// The local calendar days from the day of `from_us` to the day of `to_us` in `zone`.
+///
+/// Two instants on one local day give 0. An earlier `to_us` gives 0 as well. An
+/// instant `chrono` does not represent also gives 0.
+#[must_use]
+pub fn local_days_between(from_us: i64, to_us: i64, zone: Tz) -> u32 {
+    let (Ok(from), Ok(to)) = (local_day_in(from_us, zone), local_day_in(to_us, zone)) else {
+        return 0;
+    };
+    u32::try_from((to - from).num_days().max(0)).unwrap_or(u32::MAX)
 }
 
 /// The local calendar date of a UTC microsecond instant in an already resolved zone.

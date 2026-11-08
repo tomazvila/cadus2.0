@@ -63,7 +63,7 @@ fn a_passed_confirmation_of_the_last_open_point_completes_the_topic() {
     let state = &model.topics["t"];
     assert_eq!(state.kp_progress["kp3"], KpProgress::Passed);
     assert_eq!(state.status, TopicStatus::Learning);
-    assert_eq!(retry_available_at(state, &cfg), None);
+    assert_eq!(retry_available_at(state, &cfg, None), None);
 }
 
 #[test]
@@ -73,5 +73,5 @@ fn a_passed_confirmation_of_an_early_point_leaves_the_topic_open() {
     assert_eq!(state.kp_progress["kp1"], KpProgress::Passed);
     assert!(!state.kp_progress.contains_key("kp2"));
     assert_eq!(state.status, TopicStatus::Untouched);
-    assert_eq!(retry_available_at(state, &cfg), None);
+    assert_eq!(retry_available_at(state, &cfg, None), None);
 }

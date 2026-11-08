@@ -5,12 +5,9 @@
 //! set: it reads the last result of that set and no other.
 
 use sqlx::types::Json;
-use sqlx::types::chrono::NaiveDate;
 
 use cadus_core::event::Event;
-use cadus_core::selector::{
-    PaperItem, QUIZ_RETAKE_DELAY_DAYS, paper_task, pass_share_of, utc_date,
-};
+use cadus_core::selector::{PaperItem, paper_task, pass_share_of, quiz_retake_opens_at};
 
 use super::store::{Ready, Tx};
 use crate::error::ApiError;
@@ -66,7 +63,7 @@ pub(super) async fn paper_wait(
     req: &Ready,
     tx: &mut Tx,
     set: &str,
-) -> Result<Option<NaiveDate>, ApiError> {
+) -> Result<Option<i64>, ApiError> {
     let pattern = format!("-round-paper-{set}-[0-9]+$");
     let rows: Vec<(Json<Event>,)> = sqlx::query_as(
         "SELECT payload FROM events \
@@ -86,9 +83,8 @@ pub(super) async fn paper_wait(
     if last.inconclusive || last.score >= line {
         return Ok(None);
     }
-    let days = u64::try_from(QUIZ_RETAKE_DELAY_DAYS).unwrap_or(0);
-    Ok(utc_date(last.ts.micros())
-        .and_then(|day| (0..days).try_fold(day, |date, _| date.succ_opt())))
+    // The wait is 24 hours from the failed paper (D-L7).
+    Ok(quiz_retake_opens_at(last.ts.micros()))
 }
 
 /// Every paper result of the learner, oldest first.

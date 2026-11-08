@@ -22,6 +22,7 @@ pub mod model_log;
 pub mod proof_grading;
 pub mod readiness;
 pub mod refill;
+mod refold;
 pub mod reports;
 
 use std::future::Future;

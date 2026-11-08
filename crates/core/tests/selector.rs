@@ -97,7 +97,7 @@ fn compress_free_knockout_by_frontier_lesson() {
         &[],
     );
     let states = states_of(vec![("child", learned(0.5))]);
-    let comp = compress(&ids(&["child"]), &states, &graph, &cfg(), T_US, None);
+    let comp = compress(&ids(&["child"]), &states, &graph, &cfg(), T_US, None, None);
     // `tests/test_selector.py:171-172`.
     assert_eq!(comp.surviving, Vec::<String>::new());
     assert_eq!(comp.knockouts.get("parent"), Some(&ids(&["child"])));
@@ -113,7 +113,15 @@ fn compress_due_topic_dominoes_another() {
         &[],
     );
     let states = states_of(vec![("add", learned(0.5)), ("sub", learned(0.5))]);
-    let comp = compress(&ids(&["add", "sub"]), &states, &graph, &cfg(), T_US, None);
+    let comp = compress(
+        &ids(&["add", "sub"]),
+        &states,
+        &graph,
+        &cfg(),
+        T_US,
+        None,
+        None,
+    );
     // `tests/test_selector.py:181-182`.
     assert_eq!(comp.surviving, ids(&["sub"]));
     assert_eq!(comp.knockouts.get("sub"), Some(&ids(&["add"])));
@@ -126,7 +134,7 @@ fn compress_independent_reviews_all_survive() {
     let graph = graph_of(topics, &[]);
     let states = star_states(4);
     let due = ids(&["r0", "r1", "r2", "r3"]);
-    let comp = compress(&due, &states, &graph, &cfg(), T_US, None);
+    let comp = compress(&due, &states, &graph, &cfg(), T_US, None, None);
     // `tests/test_selector.py:189-190`.
     assert_eq!(comp.surviving, due);
     assert_eq!(comp.knockouts, BTreeMap::new());
@@ -146,7 +154,7 @@ fn blocked_lesson_does_not_absorb_a_due_review() {
         ("child", learned(0.5)),
         ("lesson", failed_lesson(failed_at)),
     ]);
-    let comp = compress(&ids(&["child"]), &states, &graph, &cfg(), T_US, None);
+    let comp = compress(&ids(&["child"]), &states, &graph, &cfg(), T_US, None, None);
     // `tests/test_selector.py:441`.
     assert_eq!(comp.surviving, ids(&["child"]));
 
@@ -177,6 +185,7 @@ fn property_knockout_leaves_no_due_topic_uncovered() {
             &graph,
             &cfg,
             T_US,
+            None,
             None,
         );
         let surviving: BTreeSet<String> = comp.surviving.iter().cloned().collect();

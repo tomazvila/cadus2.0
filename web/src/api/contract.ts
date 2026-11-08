@@ -29,6 +29,7 @@ import type {
   SignupResponse,
   ReviewSoonResponse,
   XpGoalResponse,
+  TimezoneResponse,
   StatusResponse,
 } from './types';
 import type {
@@ -119,6 +120,8 @@ export interface ApiClient {
   reviewSoon(topicId: string): Promise<ReviewSoonResponse>;
   /** Set the daily XP goal, from 10 to 100. The new goal applies to every day of the streak. */
   setXpGoal(goal: number): Promise<XpGoalResponse>;
+  /** Report the IANA time zone of the browser. The server counts every day of the learner in it (D-TZ1). `400` for a name it does not know. */
+  setTimezone(timezone: string): Promise<TimezoneResponse>;
 
   // The session and the study loop.
   sessionStart(): Promise<SessionStartResponse>;
@@ -227,7 +230,7 @@ type RouteVia =
   | 'none';
 
 export interface RouteRow {
-  readonly method: 'GET' | 'POST';
+  readonly method: 'GET' | 'POST' | 'PUT';
   /** The axum route template, `{param}` and all. */
   readonly path: string;
   /** `S` = session required, `P` = public. */
@@ -260,6 +263,7 @@ export const ROUTES: readonly RouteRow[] = [
   { method: 'POST', path: '/api/topics/{topic_id}/review-soon', auth: 'S', via: 'method', client: 'reviewSoon' },
   { method: 'GET', path: '/api/topics/{topic_id}/teach', auth: 'S', via: 'method', client: 'topicTeach' },
   { method: 'POST', path: '/api/goal/xp', auth: 'S', via: 'method', client: 'setXpGoal' },
+  { method: 'PUT', path: '/api/settings/timezone', auth: 'S', via: 'method', client: 'setTimezone' },
   { method: 'POST', path: '/api/session/start', auth: 'S', via: 'method', client: 'sessionStart' },
   { method: 'POST', path: '/api/session/end', auth: 'S', via: 'method', client: 'sessionEnd' },
   { method: 'GET', path: '/api/session/plan', auth: 'S', via: 'method', client: 'getPlan' },

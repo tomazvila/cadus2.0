@@ -41,6 +41,7 @@ pub fn retention_probe(
         learned_at,
         ctx.session_id,
         t_us,
+        ctx.zone,
     )
 }
 

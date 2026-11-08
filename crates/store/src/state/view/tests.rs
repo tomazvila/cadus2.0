@@ -9,6 +9,8 @@ use cadus_core::event::{
 
 use std::collections::BTreeSet;
 
+use cadus_core::numeric::Tz;
+
 use sqlx::types::chrono::{DateTime, Utc};
 
 use super::{SESSION_VIEW_VERSION, SessionView};
@@ -249,7 +251,8 @@ fn the_whole_log_fold_holds_its_literal_values() {
         view.lesson_failures.get("adding-integers"),
         Some(&BTreeSet::from(["kp2".to_string()]))
     );
-    assert_eq!(view.study_days().len(), 1);
+    assert_eq!(view.study_days_in(Tz::UTC).len(), 1);
+    assert_eq!(view.active_study_hours.len(), 1);
     assert_eq!(view.quiz_high_score_streak, 1);
     assert!(view.has_diagnostic);
     // The lesson XP falls inside session a and the review XP inside b.
@@ -316,6 +319,74 @@ fn the_failure_map_holds_every_failed_knowledge_point() {
     assert!(!view.already_failed("adding-integers", None));
     assert!(!view.already_failed("fractions", Some("kp1")));
     assert!(!view.already_failed("subtracting-integers", Some("kp1")));
+}
+
+/// A failed lesson at `minutes` after the base instant.
+fn failed_lesson_at(topic: &str, kp: Option<&str>, minutes: i64) -> Event {
+    let Event::LessonResult(mut body) = failed_lesson(topic, kp) else {
+        unreachable!("failed_lesson builds a lesson_result");
+    };
+    body.ts = at(minutes);
+    Event::LessonResult(body)
+}
+
+/// The map of failure instants holds the newest failed lesson of each topic,
+/// with or without a knowledge point, and a pass changes nothing in it (D-L7).
+#[test]
+fn the_failure_instant_map_holds_the_newest_failed_lesson_of_each_topic() {
+    let passed = |minutes| {
+        let Event::LessonResult(mut body) = failed_lesson("adding-integers", None) else {
+            unreachable!("failed_lesson builds a lesson_result");
+        };
+        body.passed = true;
+        body.ts = at(minutes);
+        Event::LessonResult(body)
+    };
+    let log = vec![
+        row(1, failed_lesson_at("adding-integers", Some("kp1"), 10)),
+        row(2, failed_lesson_at("fractions", None, 20)),
+        row(3, failed_lesson_at("adding-integers", Some("kp1"), 30)),
+        row(4, passed(40)),
+    ];
+    let view = SessionView::of_log(&log);
+    assert_eq!(view.lesson_failed_at.len(), 2);
+    assert_eq!(
+        view.lesson_failed_at.get("adding-integers"),
+        Some(&at(30).micros())
+    );
+    assert_eq!(
+        view.lesson_failed_at.get("fractions"),
+        Some(&at(20).micros())
+    );
+    let mut resumed = SessionView::of_log(&log[..2]);
+    resumed.fold(&log[2..]);
+    assert_eq!(resumed, view);
+}
+
+/// The last quiz instant follows the newest scored quiz. An inconclusive quiz
+/// leaves it alone (D-L7).
+#[test]
+fn the_last_quiz_instant_follows_the_newest_scored_quiz() {
+    let quiz = |minutes, inconclusive| {
+        Event::QuizResult(QuizResult {
+            inconclusive,
+            ts: at(minutes),
+            session: None,
+            v: SchemaVersion::current(),
+            quiz_id: "q".to_string(),
+            score: 0.5,
+            per_topic: Vec::new(),
+            xp: 0.0,
+        })
+    };
+    let mut view = SessionView::default();
+    assert_eq!(view.last_quiz_ts, None);
+    view.apply(1, &quiz(5, false));
+    assert_eq!(view.last_quiz_ts, Some(at(5).micros()));
+    view.apply(2, &quiz(9, true));
+    assert_eq!(view.last_quiz_ts, Some(at(5).micros()));
+    view.apply(3, &quiz(12, false));
+    assert_eq!(view.last_quiz_ts, Some(at(12).micros()));
 }
 
 /// The document round-trips through the `session_view` column shape.
@@ -444,7 +515,8 @@ fn an_unrepresentable_attempt_and_an_ignored_event_change_nothing() {
         1,
         &attempt_event(Timestamp::from_micros(i64::MAX), None, "a1", "t1"),
     );
-    assert!(view.study_days().is_empty());
+    assert!(view.active_study_hours.is_empty());
+    assert!(view.study_days_in(Tz::UTC).is_empty());
 
     view.apply(
         2,
@@ -476,4 +548,46 @@ fn the_next_session_id_takes_the_first_unused_letter() {
     assert_eq!(view.new_session_id(today), "s_2026-01-01aa");
     view.session_ids.insert("s_2026-01-01aa".to_string());
     assert_eq!(view.new_session_id(today), "s_2026-01-01ab");
+}
+
+/// The view stores the hours of the attempts, not dates (D-TZ1). Two attempts in one hour are
+/// one entry, and the version is 3.
+#[test]
+fn the_fold_stores_attempt_hours_and_the_version_is_three() {
+    assert_eq!(SESSION_VIEW_VERSION, 3);
+    let mut view = SessionView::default();
+    // 23:10 and 23:50 on 2026-01-01, then 00:20 on 2026-01-02 (UTC).
+    for (seq, minutes) in [(1, 23 * 60 + 10), (2, 23 * 60 + 50), (3, 24 * 60 + 20)] {
+        view.apply(seq, &attempt_event(at(minutes), None, "a", "t"));
+    }
+    let first_hour = BASE_US / 3_600_000_000 + 23;
+    assert_eq!(
+        view.active_study_hours,
+        BTreeSet::from([first_hour, first_hour + 1])
+    );
+}
+
+/// The reader maps each hour to a local day. An evening in Los Angeles is the next UTC date, and a
+/// night across 00:00 UTC is one day in Vilnius.
+#[test]
+fn the_hours_map_to_the_local_days_of_the_zone() {
+    let mut view = SessionView::default();
+    // 23:30 UTC on 2026-01-01 is 01:30 on 2026-01-02 in Vilnius (UTC+2).
+    // 00:30 UTC on 2026-01-02 is 02:30 on 2026-01-02 in Vilnius.
+    view.apply(1, &attempt_event(at(23 * 60 + 30), None, "a", "t"));
+    view.apply(2, &attempt_event(at(24 * 60 + 30), None, "b", "t"));
+    let day = |y, m, d| sqlx::types::chrono::NaiveDate::from_ymd_opt(y, m, d).unwrap();
+    assert_eq!(
+        view.study_days_in(Tz::UTC),
+        vec![day(2026, 1, 1), day(2026, 1, 2)]
+    );
+    assert_eq!(
+        view.study_days_in(Tz::Europe__Vilnius),
+        vec![day(2026, 1, 2)]
+    );
+    // In Los Angeles (UTC-8) both attempts are on 2026-01-01.
+    assert_eq!(
+        view.study_days_in(Tz::America__Los_Angeles),
+        vec![day(2026, 1, 1)]
+    );
 }

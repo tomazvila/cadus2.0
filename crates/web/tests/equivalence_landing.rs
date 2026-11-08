@@ -13,7 +13,7 @@ use cadus_store::equivalence::{self, JOB_DONE, Verdict};
 use cadus_store::test_support::TestDb;
 use cadus_web::equivalence::cache_item_digest;
 use common::{
-    LESSON, PROBLEM_ID, answer_task_ok, get_ok, lesson_app, lesson_learner, lesson_problem,
+    LESSON, PROBLEM_ID, answer_task_ok, checked_app, get_ok, lesson_learner, lesson_problem,
 };
 use serde_json::json;
 use sqlx::types::Uuid;
@@ -98,7 +98,7 @@ async fn an_accepted_check_rewrites_the_attempt_once_and_the_repeat_hits_the_cac
     TestDb::with(|db| async move {
         let served = lesson_problem(5.0, "kp1", Vec::new());
         let user = lesson_learner(&db, "landing@example.test", served.clone()).await;
-        let app = lesson_app(&db);
+        let app = checked_app(&db);
         let reply = answer_task_ok(
             &app,
             user,
@@ -106,7 +106,8 @@ async fn an_accepted_check_rewrites_the_attempt_once_and_the_repeat_hits_the_cac
             json!({"problem_id": PROBLEM_ID, "answer": WRONG_FIRST_PASS}),
         )
         .await;
-        assert_eq!(reply["correct"], json!(false), "{reply}");
+        assert_eq!(reply["outcome"], json!("ungraded"), "{reply}");
+        assert!(reply.get("correct").is_none(), "{reply}");
         assert_eq!(reply["equivalence"]["status"], json!("pending"));
         assert_eq!(reply["equivalence"]["steps"], json!([]));
         let job = Uuid::parse_str(reply["equivalence"]["id"].as_str().unwrap()).unwrap();
@@ -189,7 +190,7 @@ async fn the_overturn_report_lists_items_by_rate() {
     TestDb::with(|db| async move {
         let served = lesson_problem(5.0, "kp1", Vec::new());
         let user = lesson_learner(&db, "overturn@example.test", served).await;
-        let app = lesson_app(&db);
+        let app = checked_app(&db);
         let reply = answer_task_ok(
             &app,
             user,

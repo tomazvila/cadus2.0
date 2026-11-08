@@ -15,7 +15,7 @@ use super::gap_fill::is_course_complete;
 use super::interleave::SlotKind;
 use super::multistep::remediation_tasks;
 use super::plan::SessionPlan;
-use super::quiz::quiz_is_due;
+use super::quiz::{StudyCalendar, quiz_is_due};
 use super::review::in_retry_delay;
 use super::task::Task;
 use super::topic_set::TopicSet;
@@ -36,6 +36,8 @@ pub struct ValidityContext<'a> {
     pub test_prep_topics: &'a BTreeSet<String>,
     /// The task ids already closed this session.
     pub closed_task_ids: &'a BTreeSet<String>,
+    /// Topic id to the instant of its newest lesson failure.
+    pub lesson_failed_at: Option<&'a BTreeMap<String, i64>>,
 }
 
 /// Whether a queued task should still be served (`_task_still_valid`, `selector.py:1527-1605`).
@@ -145,7 +147,14 @@ impl Validity<'_> {
         let state = self.states.get(topic_id).unwrap_or(&default);
         self.ctx.frontier_topics.contains_id(self.graph, topic_id)
             && !is_known(state)
-            && !in_retry_delay(state, self.cfg, self.t_us)
+            && !in_retry_delay(
+                state,
+                self.cfg,
+                self.t_us,
+                self.ctx
+                    .lesson_failed_at
+                    .and_then(|map| map.get(topic_id).copied()),
+            )
     }
 }
 
@@ -164,7 +173,15 @@ pub fn reserve_open_plan(
     t_us: i64,
     ctx: &SessionContext<'_>,
 ) -> SessionPlan {
-    let front = Frontier::new(states, graph, cfg, t_us, ctx.course_id, None);
+    let front = Frontier::new(
+        states,
+        graph,
+        cfg,
+        t_us,
+        ctx.course_id,
+        None,
+        ctx.lesson_failed_at,
+    );
     let course_complete = is_course_complete(states, graph, cfg, ctx.course_id, Some(&front.known));
 
     let pending_targets: BTreeSet<String> = ctx
@@ -179,7 +196,8 @@ pub fn reserve_open_plan(
         graph,
         cfg,
         t_us,
-        ctx.active_study_days,
+        StudyCalendar::new(ctx.zone, ctx.active_study_days),
+        ctx.last_quiz_ts,
     );
     let drill_eligible: BTreeSet<String> = schedule_drills(states, graph, t_us, ctx.last_drill_at)
         .into_iter()
@@ -191,6 +209,7 @@ pub fn reserve_open_plan(
         drill_eligible: &drill_eligible,
         test_prep_topics: ctx.test_prep_topics,
         closed_task_ids: ctx.closed_task_ids,
+        lesson_failed_at: ctx.lesson_failed_at,
     };
 
     let kept: Vec<Task> = open_plan

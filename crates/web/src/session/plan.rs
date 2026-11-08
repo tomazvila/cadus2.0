@@ -6,6 +6,7 @@ use std::collections::BTreeSet;
 use cadus_core::curriculum::Curriculum;
 use cadus_core::event::{TaskType, Timestamp};
 use cadus_core::learner::LearnerModel;
+use cadus_core::numeric::Tz;
 use cadus_core::readiness::{Blocker, ReadinessSet};
 use cadus_core::selector::{
     BlockedTask, FrontierWait, SeededSampler, SessionContext, SessionPlan, Task, compose_session,
@@ -43,7 +44,15 @@ pub async fn session_plan(req: Ready) -> Reply {
     // The readiness of D-F5, read in the SAME transaction as the projection, so
     // the listed plan and the served plan cannot disagree.
     let readiness = req.readiness(&mut tx).await?;
-    let mut plan = compose_plan(&req.content, &view, &model, &session, req.now, &readiness);
+    let mut plan = compose_plan(
+        &req.content,
+        req.zone.tz(),
+        &view,
+        &model,
+        &session,
+        req.now,
+        &readiness,
+    );
     crate::serve::restore_session_tasks(&mut plan, &scratch, &events, graph, &model);
     // D-PR1: the open revision chains and the owed proofs. Each lesson point
     // carries its lesson FIRST, at that point, into this plan and every later
@@ -115,6 +124,8 @@ pub async fn session_plan(req: Ready) -> Reply {
         "course_complete": complete,
         "blocked": plan.blocked.iter().map(blocked_json).collect::<Vec<Value>>(),
         "frontier_wait": super::dashboard::frontier_wait_json(graph, wait.as_ref()),
+        // D-TZ1: the zone the learner stored, or null. The wait line counts days in it.
+        "timezone": req.zone.stored_name(),
         "open_revisions": open_revisions,
     });
     reply_read(tx, body).await
@@ -174,6 +185,7 @@ fn gap_context(
 
 pub(crate) fn compose_plan(
     content: &Content,
+    zone: Tz,
     view: &SessionView,
     model: &LearnerModel,
     session: &str,
@@ -183,7 +195,7 @@ pub(crate) fn compose_plan(
     let enrolled = view.enrollment_stack.last().map(String::as_str);
     let (serving_course, gap_chain) = gap_context(content, model, enrolled);
     let course = serving_course.as_deref();
-    let days = view.study_days();
+    let days = view.study_days_in(zone);
     let closed = &view.closed_task_ids;
     let no_test_prep: BTreeSet<String> = BTreeSet::new();
     let mut sampler = SeededSampler::new(session_seed(session));
@@ -202,7 +214,11 @@ pub(crate) fn compose_plan(
         .with_readiness(Some(readiness))
         // f19-retention: the delayed probe of D-F11. The state is the fold's, so
         // the schedule reads the probes that already ran and never repeats one.
-        .with_retention(Some(&model.retention));
+        .with_retention(Some(&model.retention))
+        // D-L7: the retry wait of a failed lesson and the quiz retake wait start at
+        // the instant of the failure. The retention probes count local days.
+        .with_waits(Some(&view.lesson_failed_at), view.last_quiz_ts)
+        .with_zone(zone);
     if let Some(chain) = &gap_chain {
         ctx.gap_fill_chain = Some(chain);
         ctx.gap_return_to = enrolled;
@@ -217,7 +233,7 @@ pub(crate) fn compose_plan(
     );
     if let Some(task) = model
         .integrated_journey
-        .task(&content.integrated, session, now)
+        .task(&content.integrated, session, now, zone)
     {
         plan.tasks.push(task);
     }
@@ -416,6 +432,7 @@ mod gap_tests {
         };
         let plan = compose_plan(
             &content_of(curriculum.clone()),
+            Tz::UTC,
             &view,
             &model,
             "s_2026-09-24test",

@@ -64,7 +64,14 @@ fn naive_compress(
     let mut free: BTreeSet<String> = frontier(graph, &mastered)
         .sorted_ids(graph)
         .into_iter()
-        .filter(|id| !in_retry_delay(states.get(*id).unwrap_or(&TopicState::default()), cfg, t_us))
+        .filter(|id| {
+            !in_retry_delay(
+                states.get(*id).unwrap_or(&TopicState::default()),
+                cfg,
+                t_us,
+                None,
+            )
+        })
         .map(ToOwned::to_owned)
         .collect();
     free.extend(nearly_due(states, graph, cfg, t_us));
@@ -134,7 +141,7 @@ fn compress_matches_the_literal_1_0_transcription() {
     for example in 0..60 {
         let states = random_states(&pool, &mut rng);
         let due = due_reviews(&states, &graph, &cfg, T_US, &BTreeSet::new());
-        let fast = compress(&due, &states, &graph, &cfg, T_US, None);
+        let fast = compress(&due, &states, &graph, &cfg, T_US, None, None);
         let (surviving, knockouts) = naive_compress(&due, &states, &graph, &cfg, T_US);
         assert_eq!(fast.surviving, surviving, "example {example}: surviving");
         assert_eq!(fast.knockouts, knockouts, "example {example}: knockouts");

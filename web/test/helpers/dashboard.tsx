@@ -38,6 +38,8 @@ const STATUS: StatusResponse = {
   drill_due: false,
   frontier: 4,
   frontier_wait: null,
+  // The zone of this machine, so a mounted dashboard reports nothing to the server.
+  timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
   due_reviews: 2,
   nearly_due: 1,
   ungraded_attempts: {},

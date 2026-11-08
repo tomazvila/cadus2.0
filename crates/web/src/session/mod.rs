@@ -20,6 +20,7 @@
 //! | `POST /api/session/start` | yes | append `session_start` | bind | write |
 //! | `POST /api/session/end` | yes | append `session_end` | clear | write |
 //! | `POST /api/goal/xp` | yes | append `goal_set` | no | write |
+//! | `PUT /api/settings/timezone` | yes | none | no | delete on a change |
 //! | `GET /api/session/plan` | yes | read the open session | READ ONLY | read |
 //!
 //! "none" in the Events column means the route reads no event row when the
@@ -39,7 +40,7 @@
 //! # The event scans
 //!
 //! `current_session`, `new_session_id`, `session_xp`, `enrollment_stack`,
-//! `learned_at`, `last_drill_at`, `active_study_days`, and
+//! `learned_at`, `last_drill_at`, `active_study_hours`, and
 //! `quiz_high_score_streak` are ports of the 1.0 service-layer scans
 //! (`cadus/service.py:298-334`, `:1078-1165`). Each one is a pure fold over the
 //! log, so each one has its own test with literal expected values.
@@ -65,8 +66,10 @@ mod rollover;
 mod round;
 mod round_paper;
 mod store;
+mod timezone;
 mod today;
 mod topic_teach;
+mod zone_read;
 
 pub use dashboard::{GraphQuery, export, graph, modules, status};
 pub use goal::set_xp_goal;
@@ -74,14 +77,16 @@ pub use lifecycle::{enroll, session_end, session_start};
 pub(crate) use plan::compose_plan;
 pub use plan::session_plan;
 pub use review_soon::review_soon;
-pub(crate) use rollover::Rollover;
 pub use rollover::{
-    OpenSession, QUIZ_HOLD_DAYS, ROLLOVER_IDLE_US, SESSION_ROLLED_OVER, is_stale, rolled_over,
-    session_day,
+    OpenSession, QUIZ_HOLD_DAYS, ROLLED_OVER_NOTICE, ROLLOVER_IDLE_US, SESSION_ROLLED_OVER, answer,
+    is_stale, rolled_over, session_day,
 };
+pub(crate) use rollover::{Rollover, defer as defer_rollover};
 pub use round::start_round;
 pub(crate) use store::*;
+pub use timezone::set_timezone;
 pub use topic_teach::topic_teach;
+pub(crate) use zone_read::{projection_input, zone_in};
 
 /// The code of a failure the caller cannot fix.
 pub const INTERNAL_ERROR: &str = "internal_error";
@@ -141,10 +146,10 @@ pub fn last_drill_at(events: &[EventRow]) -> BTreeMap<String, i64> {
     SessionView::of_log(events).last_drill_at
 }
 
-/// The distinct UTC dates that carry an attempt (`service.py:1099-1103`).
+/// The distinct local days of `zone` that carry an attempt (`service.py:1099-1103`).
 #[must_use]
-pub fn active_study_days(events: &[EventRow]) -> Vec<NaiveDate> {
-    SessionView::of_log(events).study_days()
+pub fn active_study_days(events: &[EventRow], zone: cadus_core::numeric::Tz) -> Vec<NaiveDate> {
+    SessionView::of_log(events).study_days_in(zone)
 }
 
 /// The trailing run of quizzes scored at or above [`QUIZ_HIGH_SCORE`].

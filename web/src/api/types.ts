@@ -233,6 +233,11 @@ export interface StatusResponse {
   frontier: number;
   /** Set when every open lesson waits in the retry wait. Null otherwise. */
   frontier_wait: FrontierWait | null;
+  /**
+   * The time zone the server stored for the learner (D-TZ1), or null before the browser reported
+   * one. The server counts every day in it, and so do the day words on screen.
+   */
+  timezone: string | null;
   due_reviews: number;
   nearly_due: number;
   /**
@@ -362,6 +367,11 @@ export interface EnrollResponse {
 export interface ReviewSoonResponse {
   topic: string;
   review_soon: boolean;
+}
+
+/** `PUT /api/settings/timezone`: the zone the server stored. */
+export interface TimezoneResponse {
+  timezone: string;
 }
 
 /** `POST /api/goal/xp`: the goal that was set, and the XP totals under it. */

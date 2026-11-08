@@ -155,7 +155,8 @@ async fn binary_exits_2_when_the_database_refuses_the_connection() {
     // the debug profile on the gate box), and the pool then retries the refused
     // connect for `ACQUIRE_TIMEOUT` before it gives up. The budget covers both
     // with the same margin as the admin-connect case below.
-    let limit = cadus_store::ACQUIRE_TIMEOUT + Duration::from_secs(15);
+    // A debug binary on a loaded box starts slowly: the start wait joins the limit.
+    let limit = cadus_store::ACQUIRE_TIMEOUT + START_WAIT;
     let (code, stderr) = exit_of(child, limit, "connection refused");
 
     assert_eq!(code, Some(2), "stderr:\n{stderr}");
@@ -218,7 +219,7 @@ async fn binary_exits_2_when_the_bind_address_is_in_use() {
                 .env("BIND_ADDR", &address),
         );
 
-        let (code, stderr) = exit_of(child, Duration::from_secs(20), "bind in use");
+        let (code, stderr) = exit_of(child, START_WAIT, "bind in use");
 
         assert_eq!(code, Some(2), "stderr:\n{stderr}");
         assert!(
@@ -238,7 +239,7 @@ async fn binary_exits_2_with_an_admin_dsn_that_does_not_connect() {
         let (child, _address) =
             web_on_free_port(&db, &[("CADUS_ADMIN_DATABASE_URL", UNREACHED_DSN)]);
 
-        let (code, stderr) = exit_of(child, Duration::from_secs(20), "admin connect");
+        let (code, stderr) = exit_of(child, START_WAIT, "admin connect");
 
         assert_eq!(code, Some(2), "stderr:\n{stderr}");
         assert!(
@@ -281,7 +282,7 @@ async fn binary_exits_2_with_an_admin_dsn_that_is_not_unicode() {
                 .env("CADUS_ADMIN_DATABASE_URL", OsStr::from_bytes(b"x\xff")),
         );
 
-        let (code, stderr) = exit_of(child, Duration::from_secs(20), "admin dsn");
+        let (code, stderr) = exit_of(child, START_WAIT, "admin dsn");
 
         assert_eq!(code, Some(2), "stderr:\n{stderr}");
         assert!(

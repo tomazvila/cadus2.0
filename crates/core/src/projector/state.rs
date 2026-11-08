@@ -12,9 +12,9 @@ use crate::fire::{
 use crate::learner::{
     LearnerModel, PendingRemediation, QuizState, TopicState, VelocityState, XpState,
 };
-use crate::numeric::{local_day_in, neumaier_sum, round_half_even_i64, to_datetime};
+use crate::numeric::{local_day_in, neumaier_sum, round_half_even_i64};
 use crate::xp::{
-    VELOCITY_WINDOW_DAYS, VelocityInput, compute_velocity_state, current_streak, daily_totals,
+    VELOCITY_WINDOW_DAYS, VelocityInput, compute_velocity_state, current_streak_by, daily_totals,
 };
 
 use super::{PROJECTOR_VERSION, Projector, ProjectorError, clamp01};
@@ -196,7 +196,8 @@ impl Projector<'_> {
     /// The quiz cadence (`projector.py:616-625`).
     ///
     /// `xp_since` accumulates NAIVELY, the 1.0 `+=` (trap T2). Do not compensate it.
-    /// `last_at` is the UTC calendar date of the last quiz, not a local one.
+    /// `last_at` is the local calendar date of the last quiz in the zone of the fold
+    /// (D-TZ1). Under UTC it is the UTC date.
     ///
     /// # Errors
     ///
@@ -210,7 +211,7 @@ impl Projector<'_> {
             }
         }
         let last_at: Option<NaiveDate> = match self.quiz_last_ts {
-            Some(ts) => Some(to_datetime(ts)?.date_naive()),
+            Some(ts) => Some(local_day_in(ts, self.zone)?),
             None => None,
         };
         Ok(QuizState {
@@ -220,7 +221,12 @@ impl Projector<'_> {
         })
     }
 
-    /// The XP totals against the reference instant (`projector.py:627-636`).
+    /// The XP totals against the request clock (`projector.py:627-636`).
+    ///
+    /// `t_ref` is the request clock `now`. "Today" and the streak read the local day
+    /// of `t_ref`. This differs from 1.0 on purpose: 1.0 read the last event.
+    /// When today's XP is below the goal, the streak counts from yesterday. One idle
+    /// day keeps the streak. A second idle day drops it.
     ///
     /// The whole-log total is a `sum()` site, so it is compensated (trap T1); the
     /// per-day map is the naive loop of [`daily_totals`] (trap T2). Both integers come
@@ -234,20 +240,39 @@ impl Projector<'_> {
         let total = self.total_xp();
         let daily = daily_totals(&self.xp_events, self.zone)?;
         let today = local_day_in(t_ref, self.zone)?;
-        #[expect(
-            clippy::cast_precision_loss,
-            reason = "a daily XP goal is far below 2**53"
-        )]
-        let goal = self.goal as f64;
+        // The goal in force at the end of a local day: the newest `goal_set` on
+        // that day or before it. A day before the first `goal_set` uses the base goal.
+        let mut changes: Vec<(NaiveDate, i64)> = Vec::with_capacity(self.goal_history.len());
+        for &(ts, goal) in &self.goal_history {
+            changes.push((local_day_in(ts, self.zone)?, goal));
+        }
+        changes.sort_by_key(|&(day, _)| day);
+        let goal_of = |day: NaiveDate| -> f64 {
+            let in_force = changes
+                .iter()
+                .rev()
+                .find(|(set_day, _)| *set_day <= day)
+                .map_or(self.base_goal, |&(_, goal)| goal);
+            #[expect(
+                clippy::cast_precision_loss,
+                reason = "a daily XP goal is far below 2**53"
+            )]
+            let value = in_force as f64;
+            value
+        };
         Ok(XpState {
             total: round_half_even_i64(total)?,
             today: round_half_even_i64(daily.get(&today).copied().unwrap_or(0.0))?,
             goal: self.goal,
-            streak_days: current_streak(&daily, goal, today),
+            streak_days: current_streak_by(&daily, goal_of, today),
         })
     }
 
     /// The pace over the trailing window (`projector.py:638-651`).
+    ///
+    /// `t_ref` is the request clock `now`. The trailing window ends on the local day
+    /// of `t_ref`, so the pace falls after idle days. This differs from 1.0 on
+    /// purpose: 1.0 ended the window on the last event.
     ///
     /// A learner with no `enrolled` event has a DEFAULT velocity: 1.0 returns
     /// `VelocityState()` before it computes anything.
@@ -282,8 +307,9 @@ impl Projector<'_> {
 
     /// Assemble the derived learner model (`projector.py:653-682`).
     ///
-    /// `t_ref` is the LAST event's instant, or `now` on an empty log. Velocity,
-    /// "today", and the streak read `t_ref`; only `built_from_ts` carries `now`.
+    /// Velocity, "today", the streak, and `built_from_ts` all read the request clock
+    /// `now`. This is a deliberate departure from 1.0, which read the LAST event's
+    /// instant and so showed a stale day after idle days.
     /// The emitted `topics` map is sorted by id and holds only the states that differ
     /// from a default one. The three tallies assemble in the order velocity, quiz,
     /// XP, and the first one that fails is the error.
@@ -298,10 +324,9 @@ impl Projector<'_> {
         if let Some(error) = &self.failure {
             return Err(error.clone());
         }
-        let t_ref = self.last_ts.unwrap_or_else(|| now.micros());
-        let velocity = self.velocity_state(t_ref)?;
+        let velocity = self.velocity_state(now.micros())?;
         let quiz = self.quiz_state()?;
-        let xp = self.xp_state(t_ref)?;
+        let xp = self.xp_state(now.micros())?;
         let topics: BTreeMap<String, TopicState> = self
             .topics
             .iter()
@@ -406,7 +431,9 @@ mod tests {
             }),
             true,
         );
-        assert!(velocity.finalize(now).is_err());
+        // The velocity window reads the request clock, so the failing instant is `now`.
+        assert!(velocity.finalize(Timestamp::from_micros(i64::MAX)).is_err());
+        assert!(velocity.finalize(now).is_ok());
 
         let mut huge = Projector::new(&tree, &cfg);
         huge.apply(&review_at(T_US, -1e308), true);

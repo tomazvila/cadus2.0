@@ -208,7 +208,7 @@ function AcceptedLines({ res }: { res: AnswerResponse }) {
   const form = res.equivalence.accepted_form;
   return (
     <>
-      <p role="status"><strong>Your first answer was marked wrong. It is now marked correct, and your progress is updated.</strong></p>
+      <p role="status"><strong>Your answer waited for a check. It is now marked correct, and your progress is updated.</strong></p>
       {form ? <p role="status">{`Accepted. Shorter form: \`${form}\`.`}</p> : null}
     </>
   );
@@ -296,7 +296,37 @@ export function settleEquivalence(res: AnswerResponse, poll: EquivalencePoll): A
     delete rest.feedback_practice;
     return { ...rest, ...(v.xp != null ? { xp: v.xp } : {}), outcome: 'correct', correct: true, error_tags: [], remediation: [], equivalence };
   }
-  return { ...res, equivalence, ...(v.status === 'refused' && v.reason ? { equivalence_reason: v.reason } : {}) };
+  if (v.status === 'refused') return refusedReply(res, v, equivalence);
+  return { ...res, equivalence };
+}
+
+/**
+ * The reply of an answer the background check refused (D-L6).
+ *
+ * The pending reply was ungraded and held no solution. The refusal makes it a decided miss, so
+ * the reply now carries the verdict, the solution, and what the miss rules decided. When those
+ * rules closed the task or queued a follow-up, the next problem the pending reply held is gone.
+ */
+function refusedReply(res: AnswerResponse, v: EquivalencePoll['verdict'], equivalence: NonNullable<AnswerResponse['equivalence']>): AnswerResponse {
+  const rest = { ...res };
+  delete rest.reason;
+  const status = v.task_status ?? res.task_status;
+  const remediation = v.remediation ?? [];
+  const taskMoved = status !== 'continue' || remediation.length > 0;
+  return {
+    ...rest,
+    outcome: 'incorrect',
+    correct: false,
+    equivalence,
+    re_solve: 'Review the worked solution, then continue.',
+    task_status: status,
+    remediation,
+    ...(v.solution ? { solution: v.solution } : {}),
+    ...(v.reason ? { equivalence_reason: v.reason } : {}),
+    ...(v.teach_first ? { teach_first: v.teach_first } : {}),
+    ...(status !== 'continue' ? { next: null } : {}),
+    ...(taskMoved ? { next_unavailable: false } : {}),
+  };
 }
 
 /** `stopped` is true once the learner moved on or left: the poll ends and a late result is dropped. */
@@ -334,7 +364,7 @@ function useEquivalence(api: ApiClient, life: Lifetime, res: AnswerResponse, sto
 /**
  * The neutral panel of an answer whose background check has not landed.
  *
- * The first pass already stored the attempt as wrong, so the learner may move on at once.
+ * The first pass stored the attempt as not marked, so the learner may move on at once. The panel shows no solution and no verdict.
  * The button is never disabled while the check runs. After one press it shows a busy label
  * and takes no second press, so one click moves on once.
  */
@@ -356,7 +386,7 @@ function CheckingFeedback({ continueRef, steps, onContinue, onEnd }: Pick<Feedba
       ) : null}
       <div className="actions">
         <button ref={continueRef} type="button" className="btn btn-primary" aria-busy={moving} onClick={press}>
-          {moving ? 'Moving on…' : 'Mark wrong and continue →'}
+          {moving ? 'Moving on…' : 'Continue →'}
         </button>
         <button type="button" className="btn btn-ghost" onClick={onEnd}>Stop for now</button>
       </div>
@@ -456,7 +486,7 @@ function Reason({ reason, shown = true }: { reason: string | undefined; shown?: 
 }
 
 /** The feedback panel of one grade reply, following its proof grading when it has one. */
-export function ProofAwareFeedback({ api, life, ...props }: FeedbackProps & { api: ApiClient; life: Lifetime }) {
+export function ProofAwareFeedback({ api, life, onSettled, ...props }: FeedbackProps & { api: ApiClient; life: Lifetime; onSettled?: (res: AnswerResponse) => void }) {
   const proof = useProofGrading(api, life, props.res.proof_grading);
   useSeen(api, props.res.proof_grading, proof);
   const [stopped, setStopped] = useState(false);
@@ -469,6 +499,12 @@ export function ProofAwareFeedback({ api, life, ...props }: FeedbackProps & { ap
     if (wasPending && props.continueRef && 'current' in props.continueRef) props.continueRef.current?.focus();
   }, [wasPending, props.continueRef]);
   const pending = res.equivalence?.status === 'pending';
+  // A refusal changes what comes next (the lesson page, the follow-up), so the owner of the reply learns of it.
+  const refused = res !== props.res && res.equivalence?.status === 'refused';
+  useEffect(() => {
+    if (refused) onSettled?.(res);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once per landing.
+  }, [refused]);
   // Moving on from a pending panel ends the poll for good. Other panels have no poll to end.
   return <Feedback {...props} res={res} proof={proof} onContinue={pending ? leave(onContinue) : onContinue} onEnd={pending ? leave(onEnd) : onEnd} />;
 }

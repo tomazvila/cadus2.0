@@ -3,16 +3,15 @@ import { describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { createDemoApi } from '@/api';
 import { createLifetime } from '@/hooks/useLifetime';
-import { EQUIVALENCE_POLL_MS, Feedback, ProofAwareFeedback } from '@/views/session/Feedback';
-import { graded } from './helpers/session';
+import { EQUIVALENCE_POLL_MS, Feedback, ProofAwareFeedback, settleEquivalence } from '@/views/session/Feedback';
+import { graded, ungraded } from './helpers/session';
 import type { ApiClient, EquivalencePoll } from '@/api/types';
 
-const pendingRes = () => graded({
-  correct: false, work_quality: 'nearly_passable', xp: 1.05,
-  error_tags: ['sign_error'], re_solve: 'Try again.',
-  remediation: [{ kind: 'lesson_fail', targets: [] }],
+// D-L6: the reply of a pending answer is ungraded, with no solution, no remediation and no checker line.
+const pendingRes = () => ungraded({
+  reason: 'equivalence check pending',
+  error_tags: ['sign_error'],
   equivalence: { id: 'e1', status: 'pending' },
-  checker_text: 'Expected 6/5 (1.2). You entered 2.',
 });
 const text = () => document.querySelector('.feedback')!.textContent!;
 
@@ -27,7 +26,7 @@ describe('pending equivalence check', () => {
       expect(text()).not.toContain(gone);
     }
     expect(document.querySelector('.feedback-mark')).toBeNull();
-    const btn = screen.getByRole('button', { name: 'Mark wrong and continue →' });
+    const btn = screen.getByRole('button', { name: 'Continue →' });
     expect(btn.hasAttribute('disabled')).toBe(false);
     expect(btn.getAttribute('aria-disabled')).toBeNull();
     expect(screen.getByRole('button', { name: 'Stop for now' })).toBeTruthy();
@@ -46,7 +45,7 @@ describe('pending equivalence check', () => {
       await act(async () => { await vi.advanceTimersByTimeAsync(EQUIVALENCE_POLL_MS + 10); });
       expect(document.querySelector('.feedback')!.className).toBe('feedback feedback-correct');
       expect(text()).toContain('Correct');
-      expect(text()).toContain('Your first answer was marked wrong. It is now marked correct, and your progress is updated.');
+      expect(text()).toContain('Your answer waited for a check. It is now marked correct, and your progress is updated.');
       expect(document.querySelector('.chip-xp')).toBeNull();
       expect(document.querySelector('.chip-quality')).toBeNull();
       for (const gone of ['Checking your answer', 'Mark wrong', 'Not quite', 'points', 'nearly passable', 'lesson_fail', 'Working out', 'Follow-up', 'Try again.']) {
@@ -65,7 +64,6 @@ describe('pending equivalence check', () => {
       await act(async () => { await vi.advanceTimersByTimeAsync(EQUIVALENCE_POLL_MS + 10); });
       expect(document.querySelector('.feedback')!.className).toBe('feedback feedback-incorrect');
       expect(text()).toContain('Not quite');
-      expect(text()).toContain('Expected 6/5 (1.2). You entered 2.');
       expect(text()).not.toContain('Not the same value');
       expect(text()).not.toContain('Checking your answer');
     } finally { vi.useRealTimers(); }
@@ -126,7 +124,6 @@ describe('equivalence steps and final statuses', () => {
     try {
       await landAfterPoll({ status: 'refused', reason: 'Not the same value.' });
       expect(document.querySelector('.feedback')!.className).toBe('feedback feedback-incorrect');
-      expect(text()).toContain('Expected 6/5 (1.2). You entered 2.');
       expect(text()).not.toContain('Not the same value');
       expect(text()).not.toMatch(/learner|stored key|Checked:/);
       // A red verdict carries no pass-level badge, even if the first pass tiered it so.
@@ -172,7 +169,7 @@ describe('moving on while the check is pending', () => {
       render(<ProofAwareFeedback api={api} life={createLifetime()} res={pendingRes()} hasNext onContinue={onContinue} onEnd={vi.fn()} />);
       await act(async () => { await vi.advanceTimersByTimeAsync(0); });
       const before = getEquivalence.mock.calls.length;
-      fireEvent.click(screen.getByRole('button', { name: 'Mark wrong and continue →' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Continue →' }));
       expect(onContinue).toHaveBeenCalledTimes(1);
       const busy = screen.getByRole('button', { name: 'Moving on…' });
       expect(busy.hasAttribute('disabled')).toBe(false);
@@ -192,7 +189,7 @@ describe('moving on while the check is pending', () => {
       const api: ApiClient = { ...createDemoApi(), getEquivalence };
       render(<ProofAwareFeedback api={api} life={createLifetime()} res={pendingRes()} hasNext onContinue={vi.fn()} onEnd={vi.fn()} />);
       await act(async () => { await vi.advanceTimersByTimeAsync(0); });
-      fireEvent.click(screen.getByRole('button', { name: 'Mark wrong and continue →' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Continue →' }));
       await act(async () => { release({ id: 'e1', attempt_id: 'a-1', verdict: { status: 'accepted' } }); await vi.advanceTimersByTimeAsync(0); });
       expect(document.querySelector('.feedback-correct')).toBeNull();
       expect(text()).not.toContain('Correct');
@@ -235,5 +232,54 @@ describe('follow-up rows', () => {
     expect(document.querySelectorAll('.remediation li')).toHaveLength(1);
     expect(text()).toContain('Practice this skill again: subtraction');
     expect(text()).not.toContain('mystery');
+  });
+});
+
+describe('a pending answer is not a miss (D-L6)', () => {
+  it('shows no solution, no verdict and no follow-up while the check runs', () => {
+    const res = pendingRes();
+    render(<Feedback res={res} hasNext onContinue={vi.fn()} onEnd={vi.fn()} />);
+    expect(document.querySelector('.solution')).toBeNull();
+    expect(document.querySelector('.remediation')).toBeNull();
+    for (const gone of ['Not quite', 'Solution', 'wrong', 'Read the lesson page', 'sign_error']) {
+      expect(text()).not.toContain(gone);
+    }
+    expect(text()).toContain('Checking your answer…');
+    expect(screen.getByRole('button', { name: 'Continue →' })).toBeTruthy();
+  });
+
+  it('shows the verdict with the solution and the lesson page button when the check refuses', async () => {
+    vi.useFakeTimers();
+    try {
+      const onSettled = vi.fn();
+      const verdict: EquivalencePoll['verdict'] = {
+        status: 'refused', reason: 'Not the same value.', solution: 'Add 8 and 5.5 to get 13.5.',
+        task_status: 'continue', remediation: [],
+        teach_first: { topic: 'addition', kp: 'kp1' },
+      };
+      render(<ProofAwareFeedback api={apiWith(verdict)} life={createLifetime()} res={pendingRes()} hasNext
+        onContinue={vi.fn()} onEnd={vi.fn()} onSettled={onSettled} />);
+      await act(async () => { await vi.advanceTimersByTimeAsync(EQUIVALENCE_POLL_MS + 10); });
+      expect(document.querySelector('.feedback')!.className).toBe('feedback feedback-incorrect');
+      expect(text()).toContain('Not quite');
+      expect(text()).toContain('Add 8 and 5.5 to get 13.5.');
+      expect(text()).not.toContain('Checking your answer');
+      expect(screen.getByRole('button', { name: 'Read the lesson page →' })).toBeTruthy();
+      expect(onSettled).toHaveBeenCalledTimes(1);
+      const settled = onSettled.mock.calls[0]![0];
+      expect(settled.teach_first).toEqual({ topic: 'addition', kp: 'kp1' });
+      expect(settled.outcome).toBe('incorrect');
+    } finally { vi.useRealTimers(); }
+  });
+
+  it('drops the next problem when the miss rules closed the task', () => {
+    const settled = settleEquivalence(pendingRes(), {
+      id: 'e1', attempt_id: 'a-1',
+      verdict: { status: 'refused', reason: 'No.', task_status: 'task_failed', solution: 'S' },
+    });
+    expect(settled.task_status).toBe('task_failed');
+    expect(settled.next).toBeNull();
+    expect(settled.solution).toBe('S');
+    expect(settled.reason).toBeUndefined();
   });
 });

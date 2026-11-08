@@ -337,8 +337,8 @@ mod tests {
     #[tokio::test]
     async fn the_applied_count_reads_the_migration_ledger() {
         TestDb::with(|db| async move {
-            // 31 since migration 0031 (question flags and retired items, D-RP2, 2026-11-02).
-            assert_eq!(applied_count(&db.admin).await.unwrap(), 31);
+            // 32 since migration 0032 (the learner time zone, D-TZ1, 2026-11-08).
+            assert_eq!(applied_count(&db.admin).await.unwrap(), 32);
             let app = db.pool_as("cadus_app", 1).await;
             sqlx::query("REVOKE SELECT ON _sqlx_migrations FROM cadus_app")
                 .execute(&db.admin)

@@ -20,15 +20,15 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
+use chrono_tz::Tz;
+
 use crate::curriculum::Curriculum;
 use crate::event::KpProgress;
 use crate::learner::TopicState;
+use crate::numeric::local_days_between;
 
 use super::policy::RetentionConfig;
 use super::state::RetentionState;
-
-/// The microseconds of one day. The elapsed days round DOWN.
-const DAY_US: i64 = 86_400_000_000;
 
 /// One scheduled retention probe.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -39,24 +39,22 @@ pub struct ProbePlan {
     pub kp: String,
     /// The configured delay, in days, the probe reports under.
     pub delay_days: u32,
-    /// The days between the lesson pass and now. It is at least `delay_days`.
+    /// The local calendar days between the lesson pass and now. It is at least
+    /// `delay_days`.
     pub elapsed_days: u32,
-}
-
-/// The days from `learned_at` to `now_us`, rounded down. A future stamp gives 0.
-fn elapsed_days(learned_us: i64, now_us: i64) -> u32 {
-    let delta = now_us.saturating_sub(learned_us);
-    if delta <= 0 {
-        return 0;
-    }
-    u32::try_from(delta / DAY_US).unwrap_or(u32::MAX)
 }
 
 /// The probe this session owes, or `None` (D-F11).
 ///
 /// See the module documentation for the rules. `learned_at` maps a topic id to the
-/// microsecond instant of its lesson pass.
+/// microsecond instant of its lesson pass. The elapsed days are the local calendar
+/// days in `zone` between the pass and `now_us`. A pass at 20:00 is due for a
+/// 7-day probe from 00:00 on the seventh calendar day after it.
 #[must_use]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "the clock of a probe is an instant and a zone, and the other six inputs are the fold"
+)]
 pub fn due_probe(
     graph: &Curriculum,
     topics: &BTreeMap<String, TopicState>,
@@ -65,6 +63,7 @@ pub fn due_probe(
     learned_at: &BTreeMap<String, i64>,
     session_id: &str,
     now_us: i64,
+    zone: Tz,
 ) -> Option<ProbePlan> {
     let delays = cfg.delays();
     if !cfg.enabled || delays.is_empty() {
@@ -79,7 +78,7 @@ pub fn due_probe(
         let Some(learned_us) = learned_at.get(topic) else {
             continue;
         };
-        let elapsed = elapsed_days(*learned_us, now_us);
+        let elapsed = local_days_between(*learned_us, now_us, zone);
         let Some(idx) = graph.idx_of(topic) else {
             continue;
         };
@@ -163,6 +162,8 @@ mod tests {
     use crate::fire::testing::{graph, knowledge_point, topic};
     use crate::retention::state::tests::probe;
 
+    const DAY_US: i64 = 86_400_000_000;
+
     /// Topic `id` whose knowledge points are `kps`, in that order.
     fn with_kps(id: &str, kps: &[&str]) -> Topic {
         Topic {
@@ -206,6 +207,7 @@ mod tests {
             &learned,
             "s1",
             6 * DAY_US,
+            Tz::UTC,
         );
         assert_eq!(plan, None);
     }
@@ -221,12 +223,56 @@ mod tests {
             &learned,
             "s1",
             7 * DAY_US,
+            Tz::UTC,
         )
         .expect("a probe");
         assert_eq!(plan.topic, "t1");
         assert_eq!(plan.kp, "t1k1");
         assert_eq!(plan.delay_days, 7);
         assert_eq!(plan.elapsed_days, 7);
+    }
+
+    #[test]
+    fn the_probe_counts_calendar_days_and_not_blocks_of_24_hours() {
+        let (topics, _) = one_topic();
+        // The lesson passed at 20:00 on day 0.
+        let learned = BTreeMap::from([("t1".to_owned(), 20 * 3_600_000_000_i64)]);
+        let probe_at = |now_us: i64| {
+            due_probe(
+                &tree(),
+                &topics,
+                &RetentionState::default(),
+                &RetentionConfig::default(),
+                &learned,
+                "s1",
+                now_us,
+                Tz::UTC,
+            )
+        };
+        // 09:00 on day 7 is only 6 days and 13 hours later, and still day 7.
+        let plan = probe_at(7 * DAY_US + 9 * 3_600_000_000).expect("a probe");
+        assert_eq!(plan.delay_days, 7);
+        assert_eq!(plan.elapsed_days, 7);
+        // 23:59 on day 6 is the sixth calendar day: no probe.
+        assert_eq!(probe_at(6 * DAY_US + 23 * 3_600_000_000), None);
+        // The zone moves the day boundary. In New York (UTC-4 in July) 03:00 UTC on
+        // day 7 is still the evening of day 6.
+        let july = 181 * DAY_US;
+        let pass = BTreeMap::from([("t1".to_owned(), july + 20 * 3_600_000_000)]);
+        let zoned = |now_us: i64| {
+            due_probe(
+                &tree(),
+                &topics,
+                &RetentionState::default(),
+                &RetentionConfig::default(),
+                &pass,
+                "s1",
+                now_us,
+                chrono_tz::America::New_York,
+            )
+        };
+        assert_eq!(zoned(july + 7 * DAY_US + 3 * 3_600_000_000), None);
+        assert!(zoned(july + 7 * DAY_US + 5 * 3_600_000_000).is_some());
     }
 
     #[test]
@@ -251,6 +297,7 @@ mod tests {
             &learned,
             "s1",
             40 * DAY_US,
+            Tz::UTC,
         );
         assert_eq!(same, None, "the session already carried its probe");
         let next = due_probe(
@@ -261,6 +308,7 @@ mod tests {
             &learned,
             "s2",
             40 * DAY_US,
+            Tz::UTC,
         )
         .expect("the next session probes");
         assert_eq!(next.delay_days, 30, "the 7-day probe is done");
@@ -281,6 +329,7 @@ mod tests {
             &learned,
             "s1",
             90 * DAY_US,
+            Tz::UTC,
         );
         assert_eq!(plan, None);
     }
@@ -297,6 +346,7 @@ mod tests {
             &learned,
             "s1",
             90 * DAY_US,
+            Tz::UTC,
         );
         assert_eq!(plan, None);
     }
@@ -317,6 +367,7 @@ mod tests {
             &learned,
             "s1",
             40 * DAY_US,
+            Tz::UTC,
         )
         .expect("a probe");
         assert_eq!(plan.topic, "t2");
@@ -339,6 +390,7 @@ mod tests {
             &learned,
             "s1",
             9 * DAY_US,
+            Tz::UTC,
         )
         .expect("a probe");
         assert_eq!(plan.topic, "t1");
@@ -355,6 +407,7 @@ mod tests {
             &BTreeMap::new(),
             "s1",
             90 * DAY_US,
+            Tz::UTC,
         );
         assert_eq!(plan, None);
     }
@@ -375,6 +428,7 @@ mod tests {
                 &learned,
                 &session,
                 day * DAY_US,
+                Tz::UTC,
             ) {
                 served.push(plan.delay_days);
                 let mut event = probe(
@@ -397,7 +451,8 @@ mod tests {
                 &cfg,
                 &learned,
                 "s9",
-                400 * DAY_US
+                400 * DAY_US,
+                Tz::UTC
             ),
             None,
             "every configured delay is done"

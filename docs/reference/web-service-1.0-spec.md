@@ -41,7 +41,7 @@ Auth column: **S** = session required, **P** = public.
 | GET `/api/health` | P | — | `{ok, fake_llm, model, engine, providers}` (`docs/WEB_SERVICE.md:86-88`) | 200 | keep, drop `fake_llm` |
 | GET `/api/ready` | P | — | `{ok, db, redis, worker:{heartbeat_age_secs, stale}}` (`cadus_web/health.py:139-167`) | 200/503 | keep; drop `redis` (D8) |
 | GET `/metrics` | P | — | Prometheus text (`cadus_web/metrics.py:303-307`) | 200 | keep |
-| GET `/api/status` | S | — | `{course, placed, courses, test_prep, xp, velocity, quiz, pending_remediation, quiz_due, drill_due, today, **counts}` (`cadus_web/api.py:787-799`). `course` is `{id, name, reading?}`: `reading` is new in 2.0 (D-RL1), the list of the enrolled course, and the key is absent when the list is empty. `courses` is a list of `{id, name, current}`; a course with `exam_weights` also holds `exam_sets: [{id, name, part, form, max_points, target_points, points}]` (D-VBE3, D-VBE4): `part` is 1 or 2, `form` joins the two parts of one paper, and `points` is the whole points of the newest finished paper of the set, or null. `today` is `{date, day_number, set, read, week, frozen}` (D-DP1): the local day, the study-day number, the planned tasks with no statement or answer, one topic to read or null, the week counts, and whether the set comes from the frozen row | 200 | keep |
+| GET `/api/status` | S | — | `{course, placed, courses, test_prep, xp, velocity, quiz, pending_remediation, quiz_due, drill_due, today, **counts}` (`cadus_web/api.py:787-799`). `course` is `{id, name, reading?}`: `reading` is new in 2.0 (D-RL1), the list of the enrolled course, and the key is absent when the list is empty. `courses` is a list of `{id, name, current}`; a course with `exam_weights` also holds `exam_sets: [{id, name, part, form, max_points, target_points, points}]` (D-VBE3, D-VBE4): `part` is 1 or 2, `form` joins the two parts of one paper, and `points` is the whole points of the newest finished paper of the set, or null. `timezone` is the zone the learner stored, or null (D-TZ1). `today` is `{date, day_number, set, read, week, frozen}` (D-DP1): the local day, the study-day number, the planned tasks with no statement or answer, one topic to read or null, the week counts, and whether the set comes from the frozen row | 200 | keep |
 | GET `/api/graph` | S | `?scope=` | `{now, scope, courses, modules, counts, nodes, edges}` (`docs/WEB_SERVICE.md:94`) | 200/404 `unknown_course` | keep |
 | POST `/api/enroll` | S | `{course}` | `{enrolled, mastery_floor, floor_size}` | 200/404/422 | keep |
 | POST `/api/session/start` | S | `{}` | `{session, reopened, xp, frontier, due_reviews}` (`:874-880`) | 200 | keep |
@@ -49,6 +49,7 @@ Auth column: **S** = session required, **P** = public.
 | GET `/api/session/plan` | S | — | `{session, tasks[], quiz_due, constraints, course_complete, frontier_blocked_until}`; task trimmed to `{task_id, task_type, topic{id,name,module}, kp, start_at_kp, n_problems, mix, component_topics, time_budget_secs, difficulty_target, why, progress{answered, done}}` (`:947-956`, `:993-1006`) | 200/409 | keep |
 | POST `/api/quiz/round` | S | `{length, scope}`; `length` 5, 10 or 20; `scope` `course`, `course_and_prereqs` or `all`. Or `{kind: "paper", set}` with the id of an exam set topic (D-VBE3) | `{task, round{length, n, scope, course_name, target_secs, kind, set, set_name}}`, plus `resumed: true` when a started round returns; appends no event; the task stays in the plan until the session ends; the reply of `POST /api/task/{task_id}/quiz-result` gains `round{length, scope, course_name, n, kind, set, form}`, or null for a quiz from the plan, and `points_earned`, `points_total` and `percent` (D-VBE3), and `exam` (D-VBE4) | 200/409 `quiz_retake_wait`, `no_course`, `no_topics_for_round`/422 | new in 2.0 (D-QZ1, D-VBE3). `course_and_prereqs` draws from the course and from every prerequisite ancestor of it in other courses, limited to topics with review history; a course with `exam_weights` fills each area by largest remainder. A paper serves the first 10, 5, 3 and 2 items of the first four knowledge points of the set, in authored order (an item that a model grades goes last); the target time is `expected_time_secs` of the set; the retake wait counts per set; `422 invalid_request` when `set` is no topic of a course with `exam_weights` or has fewer than 2 knowledge points. The score is the points of correct items over the points of all items; a written item earns its points when its background verdict is PASS. A part I set (D-VBE4) serves the first 24 items of its first pool and the first 8 of its second; a set topic with `paper_form: whole` serves all items of all its knowledge points in authored order and counts as right at 95 percent of the sum of its item points, rounded up; a paper counts as right for the `per_topic` row at 95 percent of the points (38 of 40, 57 of 60). `exam` is `{part, part_points, part_of, open_part?, exam_points?, exam_of?, score?, passed?, line}` when the set has another part of the same form, else null: before the other part is done it names the open part; after both are done it holds the exam points of 100, the score by the sheet (x + 5 for 25 to 95, 100 for 96 to 100, null under 25) and the plain line |
 | POST `/api/goal/xp` | S | `{goal}` (whole number, 10 to 100) | `{goal, xp}` | 200/422 `invalid_request` | new in 2.0 (D-XP1) |
+| PUT `/api/settings/timezone` | S | `{timezone}` (an IANA name that the tz database knows) | `{timezone}` | 200/400 `invalid_timezone` | new in 2.0 (D-TZ1). The browser reports its zone once. A change of the zone deletes the cached learner model |
 | POST `/api/task/{id}/serve` | S | `{}` | `{problem_id, index, total, text, kp, time_budget_secs, countdown}` (`:519-527`) | 200/404 `unknown_task`/409 `task_complete`, `multistep_exhausted` | keep; body comes from the M4 pool pop |
 | POST `/api/task/{id}/answer` | S | `{problem_id, answer, work?, assisted?}` | see below | 200/404 `unknown_problem`/409 `task_complete`/413 `answer_too_large`/422 `invalid_request` | **change (A3/A4)** |
 | POST `/api/task/{id}/hint` | S | `{problem_id}` | `{hint, hint_number, reference_lesson?}` (`:1849-1864`) | 200/404/409 `no_hints_in_quiz`/422 | keep; body from the authored hint ladder (L5) |
@@ -119,9 +120,27 @@ returns the whole verdict from local CPU and hands the prose off:
   "xp":           12.5,                       // when the core priced one
   "diagnosis":    { "id": "<uuid>", "status": "pending" }
                   | { "status": "ready", "error_tags": [...], "prose": "..." }
-                  | { "status": "not_offered" }
+                  | { "status": "not_offered" },
+  "rolled_over":  true,                       // only when a new day started (D-S7)
+  "rolled_over_notice": "A new day started. Your answer is graded. The plan of today loads next."
 }
 ```
+
+The day boundary (D-TZ1): every day computation of a request reads the zone of the learner.
+The zone is the stored zone (`user_settings.timezone`, set by `PUT /api/settings/timezone`),
+else the configured `timezone`, else UTC. A name that the tz database does not know is skipped
+with one warning, so it never fails a request. The "points today", the streak, the velocity
+window, the Today card (date, day number, week), the session day and the rollover, the quiz
+cadence and the lapse break, and the retake text all use that zone. The session view stores the
+hour of each attempt, and the reader maps each hour to a local day. The worker loads the same
+zone for its refolds.
+
+Day rollover (D-S7): an answer to a problem of a session left open on an earlier day is
+graded first and recorded in that session. The rollover then ends the session, opens
+the session of today and freezes the set of the day, and the reply carries `rolled_over`.
+A serve for a stale session still answers `409 session_rolled_over`. `GET /api/status`
+runs the rollover when it is due, so the dashboard never reports yesterday's session
+as open.
 
 A `continue` reply can carry `remediation` of kind `in_sitting_prereq` after two consecutive misses on
 one knowledge point of an open lesson. The targets are the key prerequisites of that point (D-L4).
@@ -139,6 +158,14 @@ D-L5 applies the same rules to a review, and adds four fields and rules to the a
 - **`teach_first`.** On the second miss in a row at one knowledge point, the reply carries
   `"teach_first": {"topic": "<id>", "kp": "<id>"}`. The client reads `GET /api/topics/{topic}/teach`
   (D-TR1) and shows the page of that point before it goes on. It applies to a lesson and a review.
+- **Pending answer (D-L6).** A wrong answer that goes to the background equivalence check is
+  PENDING, not a miss. The attempt is stored with `outcome: ungraded` and the reason
+  `equivalence check pending`. The reply carries no `correct`, no `solution`, no `re_solve`, no
+  `teach_first` and no `remediation`, and `equivalence.status` is `pending`. A refused verdict makes
+  the answer a decided miss: the worker appends a `regraded` event with `outcome: incorrect`, and the
+  first poll of `GET /api/equivalence/{id}` runs the miss rules once. That poll reply carries the
+  `solution`, and when the rules apply, `task_status`, `remediation` and `teach_first`. A daily-cap
+  refusal and a model failure leave the attempt ungraded (D-F2).
 - **Review rules.** `lesson.fail_after` counts the misses of one knowledge point on a review. The
   second miss in a row appends the `in_sitting_prereq` remediation. A corrective loop that holds three
   misses in a row (the first miss and two failed fresh items) ends: the reply status is `task_failed`,

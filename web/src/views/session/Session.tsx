@@ -25,6 +25,7 @@ import type {
   SessionPlanResponse,
   TeachResponse,
 } from '@/api/types';
+import { toast } from '@/app/toast';
 import { useSessionPlan } from './useSessionPlan';
 import { useGrade, type SessionPhase } from './useGrade';
 import { clockStart, isDrill, useSessionClock } from './useSessionClock';
@@ -408,6 +409,14 @@ export function Session({
 
   /** Leave the verdict of `res`. The phase is `loading` on every path that leads here. */
   const leaveFeedback = (res: AnswerResponse | null, next?: ServedProblem | null, nextUnavailable = false): void => {
+    // A new day started while the learner typed (D-S7): the answer is graded in the closed
+    // session, and the `next` problem belongs to it too. Drop it and load the plan of today.
+    if (res?.rolled_over) {
+      toast(res.rolled_over_notice ?? 'A new day started. Your answer is graded. The plan of today loads next.', { kind: 'info' });
+      setResult(null);
+      rolledOver.current();
+      return;
+    }
     // A reply that keeps the lesson open and carries remediation asks the core for the plan
     // at once. The core puts the prerequisite question at the head and keeps the lesson.
     if (res?.task_status === 'continue' && (res.remediation?.length ?? 0) > 0) {
@@ -662,6 +671,7 @@ export function Session({
             onContinue={() => advance(result.next, result.next_unavailable)}
             onEnd={endSession}
             onRefresh={onExit}
+            onSettled={setResult}
             continueRef={continueRef}
             revealTopic={reviewTopic(session.task)}
             hintsUsed={hints.length}

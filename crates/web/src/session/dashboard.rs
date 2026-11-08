@@ -2,7 +2,7 @@
 //! `GET /api/modules` and `GET /api/export`. No route here appends an event
 //! or writes a row.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use axum::Json;
 use axum::extract::{Query, State};
@@ -13,9 +13,9 @@ use cadus_core::curriculum::{Curriculum, TopicIdx};
 use cadus_core::event::{QuizResult, Timestamp, TopicStatus};
 use cadus_core::learner::{LearnerModel, TopicState};
 use cadus_core::selector::{
-    FrontierReport, FrontierWait, SessionPlan, confirmations, course_scope, due_reviews, exam_sets,
-    form_key, frontier_report, is_known, nearly_due, newest_paper_results, paper_exam_points,
-    part_of, quiz_is_due, schedule_drills,
+    FrontierReport, FrontierWait, SessionPlan, StudyCalendar, confirmations, course_scope,
+    due_reviews, exam_sets, form_key, frontier_report, is_known, nearly_due, newest_paper_results,
+    paper_exam_points, part_of, quiz_is_due, schedule_drills,
 };
 use cadus_core::xp::{CourseCounts, course_counts};
 use cadus_store::state::{EventRow, latest_graded_topic, load_raw_events, load_session_plan};
@@ -90,9 +90,10 @@ pub(super) fn due_counts(
     cfg: &Config,
     t_us: i64,
     course: Option<&str>,
+    lesson_failed_at: &BTreeMap<String, i64>,
 ) -> (FrontierReport, usize, usize) {
     let states = &model.topics;
-    let report = frontier_report(states, graph, cfg, t_us, course);
+    let report = frontier_report(states, graph, cfg, t_us, course, Some(lesson_failed_at));
     let no_test_prep: BTreeSet<String> = BTreeSet::new();
     let due = due_reviews(states, graph, cfg, t_us, &no_test_prep);
     let due_set: BTreeSet<&str> = due.iter().map(String::as_str).collect();
@@ -211,9 +212,12 @@ fn ungraded_attempts(model: &LearnerModel) -> Map<String, Value> {
 
 /// The dashboard payload (`api.py:749-800`).
 ///
-/// It is a pure read: no event is appended and no row is written.
+/// It reads and writes nothing, with one exception: a session left open on an
+/// earlier day rolls over first (see [`super::rollover`]), so the dashboard never
+/// reports yesterday's session as open.
 pub async fn status(req: Ready) -> Reply {
-    let (mut tx, projection) = req.begin_projection().await?;
+    let (tx, projection) = req.begin_projection().await?;
+    let (mut tx, projection) = super::rollover::settle_for_status(&req, tx, projection).await?;
     let model = projection.model;
     let mut view = projection.view;
     // The dashboard reads `drill_due` off the same repaired view the plan and
@@ -228,7 +232,8 @@ pub async fn status(req: Ready) -> Reply {
     let cfg = &req.content.cfg;
     let t_us = req.now.micros();
     let course = view.enrollment_stack.last().map(String::as_str);
-    let (front, due_count, nearly_count) = due_counts(&model, graph, cfg, t_us, course);
+    let (front, due_count, nearly_count) =
+        due_counts(&model, graph, cfg, t_us, course, &view.lesson_failed_at);
     let placed = model.topics.values().any(is_placed) || view.has_diagnostic;
     let quiz_due = quiz_is_due(
         Some(&model.quiz),
@@ -236,7 +241,8 @@ pub async fn status(req: Ready) -> Reply {
         graph,
         cfg,
         t_us,
-        Some(&view.study_days()),
+        StudyCalendar::new(req.zone.tz(), Some(&view.study_days_in(req.zone.tz()))),
+        view.last_quiz_ts,
     );
     let drill_due =
         !schedule_drills(&model.topics, graph, t_us, Some(&view.last_drill_at)).is_empty();
@@ -246,6 +252,7 @@ pub async fn status(req: Ready) -> Reply {
     let preview_session = view.current_session.as_deref().unwrap_or("preview");
     let plan = compose_plan(
         &req.content,
+        req.zone.tz(),
         &view,
         &model,
         preview_session,
@@ -265,7 +272,7 @@ pub async fn status(req: Ready) -> Reply {
         &plan,
         &scratch,
         req.now,
-        cfg.timezone.as_deref(),
+        req.zone.tz(),
         frozen.as_ref(),
     );
     let last = req.store(latest_graded_topic(&mut tx, req.user_id)).await?;
@@ -293,6 +300,8 @@ pub async fn status(req: Ready) -> Reply {
         "plan_preview": plan_preview(graph, &plan),
         // D-DP1: the Today card. No statement, no answer, no solution.
         "today": today,
+        // D-TZ1: the zone the learner stored, or null before the browser reports one.
+        "timezone": req.zone.stored_name(),
         "last_active_at": last_active_at,
         "courses": journey(graph, course, &papers),
         // The F6 test-prep set lives on the `profiles` row, and no M5 unit

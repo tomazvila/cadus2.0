@@ -12,6 +12,7 @@
 import { MathName } from '@/components/MathName';
 import { num } from '@/lib/format';
 import { frontierWaitText } from '@/lib/reopen';
+import { daysBetweenIn } from '@/lib/zone';
 import type { Busy } from '@/hooks/useBusy';
 import type { JourneyCourse, StatusResponse } from '@/api/types';
 
@@ -27,19 +28,18 @@ function upNext(status: StatusResponse): string[] {
   return bits;
 }
 
-/** The calendar days from `then` to `now`, by the local date. Null for a date that does not parse. */
-function daysSince(then: string, now: Date): number | null {
+/** The calendar days from `then` to `now`, by the date in `zone`. Null for a date that does not parse. */
+function daysSince(then: string, now: Date, zone: string | null): number | null {
   const at = new Date(then);
   if (Number.isNaN(at.getTime())) return null;
-  const day = (d: Date): number => Date.UTC(d.getFullYear(), d.getMonth(), d.getDate());
-  return Math.max(0, Math.round((day(now) - day(at)) / 86_400_000));
+  return Math.max(0, daysBetweenIn(at, now, zone));
 }
 
 /** "Last studied: Fractions, 3 days ago." or an empty text before the first answer. */
 export function lastStudied(status: StatusResponse, now: Date = new Date()): string {
   const topic = status.last_topic;
   if (!topic || !status.last_active_at) return '';
-  const days = daysSince(status.last_active_at, now);
+  const days = daysSince(status.last_active_at, now, status.timezone);
   if (days === null) return '';
   const when = days === 0 ? 'today' : days === 1 ? 'yesterday' : `${days} days ago`;
   return `Last studied: ${topic.name ?? topic.id}, ${when}.`;
@@ -104,7 +104,7 @@ export function PrimaryAction({
       <p className="caught-up">
         <MathName>
           {status.frontier_wait
-            ? frontierWaitText(status.frontier_wait)
+            ? frontierWaitText(status.frontier_wait, undefined, status.timezone)
             : 'You are all caught up. Nice work.'}
         </MathName>
       </p>

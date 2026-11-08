@@ -274,3 +274,72 @@ async fn the_plan_reports_when_a_blocked_frontier_reopens() {
     })
     .await;
 }
+
+/// D-L7. A penalty from the failed review of a prerequisite moves `t0` of the
+/// failed frontier lesson, and the retry wait still starts at the lesson failure.
+#[tokio::test]
+async fn a_penalty_landing_on_a_failed_lesson_leaves_the_wait_unchanged() {
+    TestDb::with(|db| async move {
+        let user = common::seed_learner(&db, "penalty-wait@example.com").await;
+        let app = app(&db);
+        seed_open_session(&db, user).await;
+        seed_event(&db, user, 2, &enrolled_c1()).await;
+        let now_us = Utc::now().timestamp_micros();
+        let half_day = 43_200_000_000_i64;
+        let failed_at = now_us - half_day;
+        let failure = Event::LessonResult(cadus_core::event::LessonResult {
+            ts: Timestamp::from_micros(failed_at),
+            session: Some(SESSION.to_string()),
+            v: SchemaVersion::current(),
+            topic: cadus_core::event::Slug::new("subtraction").unwrap(),
+            passed: false,
+            failed_at_kp: Some(cadus_core::event::Slug::new("kp1").unwrap()),
+            xp: 0.0,
+            quality_tier: cadus_core::event::WorkQuality::NearlyPassable,
+            assisted: false,
+        });
+        seed_event(&db, user, 3, &failure).await;
+        let mut topics: BTreeMap<String, TopicState> = BTreeMap::new();
+        topics.insert(
+            "addition".to_string(),
+            TopicState {
+                status: TopicStatus::Learning,
+                rep_num: 1.0,
+                memory_base: 1.0,
+                t0: Some(Timestamp::from_micros(BASE_US)),
+                interval_days: 400.0,
+                ability: 0.6,
+                ..TopicState::default()
+            },
+        );
+        // The penalty of a later failed review stamped `t0` now, half a day after
+        // the lesson failure.
+        let mut failed = TopicState {
+            t0: Some(Timestamp::from_micros(now_us)),
+            ..TopicState::default()
+        };
+        failed
+            .kp_progress
+            .insert("kp1".to_string(), KpProgress::FailedOnce);
+        topics.insert("subtraction".to_string(), failed);
+        let model = LearnerModel {
+            topics,
+            ..LearnerModel::default()
+        };
+        common::seed_cached_model(&db, user, &model, 3).await;
+
+        let plan = plan_of(&app, user).await;
+        assert_eq!(
+            plan["frontier_wait"]["topic"]["id"], "subtraction",
+            "{plan}"
+        );
+        let until = sqlx::types::chrono::DateTime::parse_from_rfc3339(
+            plan["frontier_wait"]["until"].as_str().unwrap(),
+        )
+        .unwrap()
+        .timestamp_micros();
+        let day = 86_400_000_000_i64;
+        assert_eq!(until, failed_at + day, "the wait follows t0: {plan}");
+    })
+    .await;
+}

@@ -16,9 +16,10 @@ use chrono::NaiveDate;
 
 use cadus_core::curriculum::model::Topic;
 use cadus_core::learner::{QuizState, TopicState};
+use cadus_core::numeric::Tz;
 use cadus_core::selector::{
-    DIFFICULTY_TARGET, QUIZ_RECENT_DAYS, QUIZ_RETAKE_DELAY_DAYS, quiz_budget, quiz_composer,
-    quiz_difficulty_target, quiz_is_due, quiz_retake_available_at, utc_date,
+    DIFFICULTY_TARGET, QUIZ_RECENT_DAYS, QUIZ_RETAKE_DELAY_DAYS, StudyCalendar, quiz_budget,
+    quiz_composer, quiz_difficulty_target, quiz_is_due, quiz_retake_available_at, utc_date,
 };
 use common::selector::{cfg, graph_of, id_set, learned, quiz_last_on, sampler, ten_learned, topic};
 use common::{T_US, days};
@@ -121,6 +122,7 @@ fn failed_quiz_retake_respects_delay() {
         &graph,
         &cfg,
         T_US,
+        StudyCalendar::new(Tz::UTC, None),
         None
     ));
     assert!(!quiz_is_due(
@@ -129,6 +131,7 @@ fn failed_quiz_retake_respects_delay() {
         &graph,
         &cfg,
         T_US + 6 * 3_600_000_000,
+        StudyCalendar::new(Tz::UTC, None),
         None
     ));
     assert!(quiz_is_due(
@@ -137,6 +140,7 @@ fn failed_quiz_retake_respects_delay() {
         &graph,
         &cfg,
         T_US + days(QUIZ_RETAKE_DELAY_DAYS) + 3_600_000_000,
+        StudyCalendar::new(Tz::UTC, None),
         None
     ));
     let ok = QuizState {
@@ -150,7 +154,70 @@ fn failed_quiz_retake_respects_delay() {
         &graph,
         &cfg,
         T_US + days(QUIZ_RETAKE_DELAY_DAYS) + 3_600_000_000,
+        StudyCalendar::new(Tz::UTC, None),
         None
+    ));
+}
+
+#[test]
+fn a_failed_quiz_retake_opens_24_hours_after_the_failure_and_not_at_midnight() {
+    let (graph, states) = ten_learned();
+    let cfg = cfg();
+    let failed_day = NaiveDate::from_ymd_opt(2026, 7, 14).unwrap();
+    let at = |day: u32, hour: u32, minute: u32| {
+        NaiveDate::from_ymd_opt(2026, 7, day)
+            .unwrap()
+            .and_hms_opt(hour, minute, 0)
+            .unwrap()
+            .and_utc()
+            .timestamp_micros()
+    };
+    let failed = QuizState {
+        last_at: Some(failed_day),
+        xp_since: 0,
+        retake_pending: true,
+    };
+    // The quiz failed at 23:50 UTC.
+    let failed_at = Some(at(14, 23, 50));
+    assert_eq!(
+        quiz_retake_available_at(Some(&failed), failed_at),
+        Some(at(15, 23, 50))
+    );
+    let due = |now: i64| {
+        quiz_is_due(
+            Some(&failed),
+            &states,
+            &graph,
+            &cfg,
+            now,
+            StudyCalendar::new(Tz::UTC, None),
+            failed_at,
+        )
+    };
+    // Ten minutes after the failure, at 00:00 and 00:10 the next day: not due.
+    assert!(!due(at(15, 0, 0)));
+    assert!(!due(at(15, 0, 10)));
+    assert!(!due(at(15, 23, 49)));
+    assert!(due(at(15, 23, 50)));
+    // A quiz that failed at 00:10 waits the same 24 hours.
+    let early = Some(at(14, 0, 10));
+    assert!(!quiz_is_due(
+        Some(&failed),
+        &states,
+        &graph,
+        &cfg,
+        at(15, 0, 9),
+        StudyCalendar::new(Tz::UTC, None),
+        early
+    ));
+    assert!(quiz_is_due(
+        Some(&failed),
+        &states,
+        &graph,
+        &cfg,
+        at(15, 0, 10),
+        StudyCalendar::new(Tz::UTC, None),
+        early
     ));
 }
 
@@ -176,7 +243,15 @@ fn quiz_cadence_uses_activity_days() {
     let quiz = quiz_last_on(last);
     let now = common::noon_us(2026, 7, 30);
     // `tests/test_selector.py:722-739`.
-    assert!(quiz_is_due(Some(&quiz), &states, &graph, &cfg, now, None));
+    assert!(quiz_is_due(
+        Some(&quiz),
+        &states,
+        &graph,
+        &cfg,
+        now,
+        StudyCalendar::new(Tz::UTC, None),
+        None
+    ));
     let few = [
         NaiveDate::from_ymd_opt(2026, 7, 5).unwrap(),
         NaiveDate::from_ymd_opt(2026, 7, 12).unwrap(),
@@ -188,7 +263,8 @@ fn quiz_cadence_uses_activity_days() {
         &graph,
         &cfg,
         now,
-        Some(&few)
+        StudyCalendar::new(Tz::UTC, Some(&few)),
+        None
     ));
     let enough: Vec<NaiveDate> = (2..2 + u32::try_from(cfg.quiz.cadence_days).unwrap())
         .map(|day| NaiveDate::from_ymd_opt(2026, 7, day).unwrap())
@@ -200,7 +276,8 @@ fn quiz_cadence_uses_activity_days() {
         &graph,
         &cfg,
         now,
-        Some(&enough)
+        StudyCalendar::new(Tz::UTC, Some(&enough)),
+        None
     ));
     let repeats = vec![NaiveDate::from_ymd_opt(2026, 7, 5).unwrap(); 10];
     assert!(!quiz_is_due(
@@ -209,7 +286,8 @@ fn quiz_cadence_uses_activity_days() {
         &graph,
         &cfg,
         now,
-        Some(&repeats)
+        StudyCalendar::new(Tz::UTC, Some(&repeats)),
+        None
     ));
     let mut out_of_window = vec![last];
     for day in 1..12 {
@@ -221,7 +299,8 @@ fn quiz_cadence_uses_activity_days() {
         &graph,
         &cfg,
         now,
-        Some(&out_of_window)
+        StudyCalendar::new(Tz::UTC, Some(&out_of_window)),
+        None
     ));
 }
 
@@ -257,16 +336,32 @@ fn quiz_is_due_reads_the_cadence_edges() {
     let (graph, states) = ten_learned();
     let cfg = cfg();
     // No quiz state at all: the first quiz is due at once.
-    assert!(quiz_is_due(None, &states, &graph, &cfg, T_US, None));
+    assert!(quiz_is_due(
+        None,
+        &states,
+        &graph,
+        &cfg,
+        T_US,
+        StudyCalendar::new(Tz::UTC, None),
+        None
+    ));
     // A state with no last quiz: due as well.
     let never = QuizState {
         last_at: None,
         xp_since: 0,
         retake_pending: false,
     };
-    assert!(quiz_is_due(Some(&never), &states, &graph, &cfg, T_US, None));
-    assert_eq!(quiz_retake_available_at(Some(&never)), None);
-    assert_eq!(quiz_retake_available_at(None), None);
+    assert!(quiz_is_due(
+        Some(&never),
+        &states,
+        &graph,
+        &cfg,
+        T_US,
+        StudyCalendar::new(Tz::UTC, None),
+        None
+    ));
+    assert_eq!(quiz_retake_available_at(Some(&never), None), None);
+    assert_eq!(quiz_retake_available_at(None, None), None);
     // A pending retake with no date is due at once.
     let pending = QuizState {
         retake_pending: true,
@@ -278,6 +373,7 @@ fn quiz_is_due_reads_the_cadence_edges() {
         &graph,
         &cfg,
         T_US,
+        StudyCalendar::new(Tz::UTC, None),
         None
     ));
     // Enough XP since the last quiz is due, and an instant with no calendar
@@ -287,13 +383,22 @@ fn quiz_is_due_reads_the_cadence_edges() {
         xp_since: cfg.quiz.cadence_xp,
         retake_pending: false,
     };
-    assert!(quiz_is_due(Some(&rich), &states, &graph, &cfg, T_US, None));
+    assert!(quiz_is_due(
+        Some(&rich),
+        &states,
+        &graph,
+        &cfg,
+        T_US,
+        StudyCalendar::new(Tz::UTC, None),
+        None
+    ));
     assert!(!quiz_is_due(
         Some(&rich),
         &states,
         &graph,
         &cfg,
         i64::MAX,
+        StudyCalendar::new(Tz::UTC, None),
         None
     ));
     assert_eq!(utc_date(i64::MAX), None);

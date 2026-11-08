@@ -3,6 +3,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use chrono::NaiveDate;
+use chrono_tz::Tz;
 
 use crate::learner::{PendingRemediation, QuizState};
 use crate::readiness::ReadinessGate;
@@ -64,6 +65,13 @@ pub struct SessionContext<'a> {
     /// `None` turns the probe schedule off, so a caller that never reads the
     /// retention state plans as it did before this rule.
     pub retention: Option<&'a RetentionState>,
+    /// Topic id to the instant of its newest lesson failure. The retry wait of
+    /// a failed lesson starts there. A topic with no entry waits from its `t0`.
+    pub lesson_failed_at: Option<&'a BTreeMap<String, i64>>,
+    /// The instant of the newest scored quiz. The quiz retake wait starts there.
+    pub last_quiz_ts: Option<i64>,
+    /// The learner's time zone. The retention probes count local calendar days in it.
+    pub zone: Tz,
 }
 
 impl Default for SessionContext<'_> {
@@ -87,6 +95,9 @@ impl Default for SessionContext<'_> {
             n: None,
             readiness: None,
             retention: None,
+            lesson_failed_at: None,
+            last_quiz_ts: None,
+            zone: Tz::UTC,
         }
     }
 }
@@ -181,6 +192,25 @@ impl<'a> SessionContext<'a> {
     #[must_use]
     pub const fn with_retention(mut self, retention: Option<&'a RetentionState>) -> Self {
         self.retention = retention;
+        self
+    }
+
+    /// Set the instants that start the retry waits of D-L7.
+    #[must_use]
+    pub const fn with_waits(
+        mut self,
+        lesson_failed_at: Option<&'a BTreeMap<String, i64>>,
+        last_quiz_ts: Option<i64>,
+    ) -> Self {
+        self.lesson_failed_at = lesson_failed_at;
+        self.last_quiz_ts = last_quiz_ts;
+        self
+    }
+
+    /// Set the time zone that dates the retention probes.
+    #[must_use]
+    pub const fn with_zone(mut self, zone: Tz) -> Self {
+        self.zone = zone;
         self
     }
 

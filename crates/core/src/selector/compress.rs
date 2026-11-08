@@ -125,6 +125,7 @@ pub fn compress(
     cfg: &Config,
     t_us: i64,
     frontier_candidates: Option<&BTreeSet<String>>,
+    failed_at: Option<&BTreeMap<String, i64>>,
 ) -> Compression {
     let mut cache = ReachCache::new(graph);
     compress_with(
@@ -134,11 +135,16 @@ pub fn compress(
         cfg,
         t_us,
         frontier_candidates,
+        failed_at,
         &mut cache,
     )
 }
 
 /// [`compress`] over a shared weight memo.
+#[expect(
+    clippy::too_many_arguments,
+    reason = "the composer hands over the frontier and the failure instants as two inputs"
+)]
 pub(super) fn compress_with(
     due: &[String],
     states: &BTreeMap<String, TopicState>,
@@ -146,6 +152,7 @@ pub(super) fn compress_with(
     cfg: &Config,
     t_us: i64,
     frontier_candidates: Option<&BTreeSet<String>>,
+    failed_at: Option<&BTreeMap<String, i64>>,
     cache: &mut ReachCache<'_>,
 ) -> Compression {
     let due_set: BTreeSet<String> = due
@@ -156,7 +163,15 @@ pub(super) fn compress_with(
     if due_set.is_empty() {
         return Compression::default();
     }
-    let free_candidates = free_candidates(states, graph, cfg, t_us, frontier_candidates, &due_set);
+    let free_candidates = free_candidates(
+        states,
+        graph,
+        cfg,
+        t_us,
+        frontier_candidates,
+        failed_at,
+        &due_set,
+    );
 
     // The sorted due list is the bit order of every mask below.
     let due_list: Vec<String> = due_set.into_iter().collect();
@@ -213,6 +228,7 @@ fn free_candidates(
     cfg: &Config,
     t_us: i64,
     frontier_candidates: Option<&BTreeSet<String>>,
+    failed_at: Option<&BTreeMap<String, i64>>,
     due_set: &BTreeSet<String>,
 ) -> Vec<String> {
     let default = TopicState::default();
@@ -221,7 +237,10 @@ fn free_candidates(
         None => frontier(graph, &known_set(states, graph))
             .sorted_ids(graph)
             .into_iter()
-            .filter(|id| !in_retry_delay(states.get(*id).unwrap_or(&default), cfg, t_us))
+            .filter(|id| {
+                let at = failed_at.and_then(|map| map.get(*id).copied());
+                !in_retry_delay(states.get(*id).unwrap_or(&default), cfg, t_us, at)
+            })
             .map(ToOwned::to_owned)
             .collect(),
     };
@@ -310,19 +329,19 @@ mod tests {
         .into_iter()
         .collect();
         let due = ["child", "add", "sub", "far", "ghost"].map(str::to_owned);
-        let comp = compress(&due, &states, &tree, &cfg, T_US, None);
+        let comp = compress(&due, &states, &tree, &cfg, T_US, None, None);
         assert_eq!(comp.surviving, ["far", "sub"]);
         assert_eq!(comp.knockouts["parent"], ["child"]);
         assert_eq!(comp.knockouts["sub"], ["add"]);
         assert_eq!(
-            compress(&[], &states, &tree, &cfg, T_US, None),
+            compress(&[], &states, &tree, &cfg, T_US, None, None),
             Compression::default()
         );
 
         let given: BTreeSet<String> = BTreeSet::new();
         let mut loose = Config::default();
         loose.fire.knockout_weight = 0.0;
-        let all = compress(&due, &states, &tree, &loose, T_US, Some(&given));
+        let all = compress(&due, &states, &tree, &loose, T_US, Some(&given), None);
         assert_eq!(all.surviving, ["add"]);
         assert_eq!(all.knockouts["add"], ["child", "far", "sub"]);
     }

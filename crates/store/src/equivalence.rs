@@ -66,7 +66,22 @@ pub struct JobPayload {
     /// What the learner answered (the raw text; the cache key is normalized,
     /// the model sees this).
     pub given_answer: String,
+    /// The worked solution of the item. The poll route shows it when the
+    /// check refuses the answer. Absent in a job queued before D-L6.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub solution: Option<String>,
 }
+
+/// The grader note of an attempt the background check accepted.
+pub const NOTE_ACCEPTED: &str = "equivalence (background model)";
+
+/// The grader note of an attempt the background check refused (D-L6).
+pub const NOTE_REFUSED: &str = "equivalence (background model): refused";
+
+/// The reason of an answer that waits for the background check (D-L6).
+///
+/// The attempt is `ungraded` with this reason, and it is not a miss.
+pub const PENDING_REASON: &str = "equivalence check pending";
 
 /// One `equivalence_jobs` row, as the poll route reads it.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -293,6 +308,31 @@ pub async fn claim_landing(executor: impl PgExecutor<'_>, id: Uuid) -> Result<bo
     .execute(executor)
     .await?;
     Ok(done.rows_affected() == 1)
+}
+
+/// The outcome an attempt was STORED with, before any `regraded` correction.
+///
+/// The log reads overlay the corrections, so the stored form comes from the
+/// row itself. `None` means the attempt is not in the log.
+///
+/// # Errors
+///
+/// Returns [`StoreError::Db`] when the statement fails.
+pub async fn stored_outcome(
+    executor: impl PgExecutor<'_>,
+    attempt_id: &str,
+) -> Result<Option<cadus_core::event::AttemptOutcome>, StoreError> {
+    let payload: Option<(Json,)> = sqlx::query_as(
+        "SELECT payload FROM events WHERE attempt_id = $1 AND type = 'attempt' \
+          ORDER BY seq LIMIT 1",
+    )
+    .bind(attempt_id)
+    .fetch_optional(executor)
+    .await?;
+    Ok(payload.and_then(|(payload,)| {
+        let outcome = payload.get("outcome")?.clone();
+        serde_json::from_value(outcome).ok()
+    }))
 }
 
 /// Record the XP the rewrite of a job awarded.

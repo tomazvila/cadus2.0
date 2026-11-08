@@ -35,7 +35,8 @@
  * WHAT THIS UNIT DOES NOT OWN. There is no router yet, so the four navigation callbacks
  * are props. The unit that adds URL routing (spec section 4.1) supplies the real ones.
  */
-import { useEffect, useReducer } from 'react';
+import { useStatusRefresh } from '@/views/dashboard/useStatusRefresh';
+import { useEffect, useReducer, useRef } from 'react';
 import { useDialogs } from '@/components/Modal';
 import { LoadingBlock, Ring } from '@/components/primitives';
 import { useBusy } from '@/hooks/useBusy';
@@ -50,6 +51,7 @@ import { MainTiles } from './dashboard/MainTiles';
 import { MoreMenu } from './dashboard/MoreMenu';
 import { ProgressDetails } from './dashboard/ProgressDetails';
 import { PrimaryAction } from './dashboard/PrimaryAction';
+import { browserZone, dayNumberIn } from '@/lib/zone';
 import { RetentionCard } from './dashboard/RetentionCard';
 import { TodayCard } from './dashboard/TodayCard';
 import '../styles/fix-dashboard.css';
@@ -110,10 +112,15 @@ export const ETA_HORIZON_DAYS = 730;
  * unchanged — the date is the core's own claim, and this screen re-derives
  * nothing.
  */
-export function etaDisplay(velocity: StatusResponse['velocity'], today: Date = new Date()): string {
+export function etaDisplay(
+  velocity: StatusResponse['velocity'],
+  today: Date = new Date(),
+  zone?: string | null,
+): string {
   const eta = velocity.eta;
   if (!eta) return '—';
-  const days = Math.round((Date.parse(`${eta}T00:00:00`) - today.getTime()) / 86_400_000);
+  // The core's date is a calendar day of the learner's zone, so today counts in that zone too.
+  const days = Math.round((Date.parse(`${eta}T00:00:00Z`) - dayNumberIn(today, zone)) / 86_400_000);
   return Number.isFinite(days) && days >= 0 && days <= ETA_HORIZON_DAYS ? eta : '—';
 }
 
@@ -205,6 +212,26 @@ export function Dashboard({
 
   // The moves below are plain functions, rebuilt per render, and read at event time.
   const reload = (): void => { dispatch({ type: 'reload' }); };
+
+  // A tab left open asks again when it comes back into view, when the day changes, and
+  // every 5 minutes. The old card stays on screen until the new reply lands.
+  useStatusRefresh(reload, gen);
+
+  // D-TZ1: the server counts every day of the learner in the zone it stored. The browser reports
+  // its own zone once, when the status reply names another zone or none. A failed report stays
+  // quiet: the next visit sends it again.
+  const zoneSent = useRef(false);
+  const seen = state.status;
+  useEffect(() => {
+    if (!seen || zoneSent.current) return;
+    const zone = browserZone();
+    if (!zone || zone === seen.timezone) return;
+    zoneSent.current = true;
+    api.setTimezone(zone).then(
+      () => { if (life.alive()) dispatch({ type: 'reload' }); },
+      () => { /* quiet: the zone goes again at the next visit */ },
+    );
+  }, [api, life, seen]);
 
   const startSession = async (): Promise<void> => {
     const started = await call(() => api.sessionStart());
@@ -329,7 +356,7 @@ export function Dashboard({
 
         <MainTiles
           status={status}
-          finishBy={etaShort(etaDisplay(status.velocity))}
+          finishBy={etaShort(etaDisplay(status.velocity, undefined, status.timezone))}
           finishTitle={etaTitle(status.velocity)}
         />
         <ProgressDetails status={status} />

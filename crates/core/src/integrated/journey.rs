@@ -1,13 +1,14 @@
 //! Event-derived instruction/application/delayed-transfer schedule.
 use super::IntegratedSet;
 use crate::event::{IntegratedAttempt, IntegratedServed, TaskType, Timestamp};
+use crate::numeric::local_days_between;
 use crate::selector::Task;
+use chrono_tz::Tz;
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 
 /// A first delayed transfer assessment, one week after independent application.
 pub const DELAY_DAYS: u32 = 7;
-const DAY_US: i64 = 86_400_000_000;
 
 /// An assessment stays pinned through reload, completion, and receipt retry.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -67,7 +68,16 @@ impl JourneyState {
         held.completed |= completed;
     }
     /// Keep this session's pinned receipt reachable, otherwise draw a new unseen item.
-    pub fn task(&self, items: &IntegratedSet, session: &str, now: Timestamp) -> Option<Task> {
+    ///
+    /// A source is due from the seventh local calendar day after its application,
+    /// counted in `zone`.
+    pub fn task(
+        &self,
+        items: &IntegratedSet,
+        session: &str,
+        now: Timestamp,
+        zone: Tz,
+    ) -> Option<Task> {
         if let Some(held) = self
             .assessments
             .values()
@@ -77,7 +87,7 @@ impl JourneyState {
         }
         for (source, learned) in &self.learned {
             if self.assessments.contains_key(source)
-                || now.micros().saturating_sub(learned.micros()) < i64::from(DELAY_DAYS) * DAY_US
+                || local_days_between(learned.micros(), now.micros(), zone) < DELAY_DAYS
             {
                 continue;
             }

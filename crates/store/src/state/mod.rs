@@ -60,6 +60,7 @@ mod exposure_history;
 mod exposure_reconcile;
 mod fold;
 mod review_soon;
+mod timezone;
 mod view;
 
 use cadus_core::event::{Event, SchemaVersion};
@@ -80,6 +81,9 @@ pub use fold::{
     project_current,
 };
 pub use review_soon::{latest_graded_topic, request_review_soon};
+pub use timezone::{
+    LearnerZone, effective_zone, learner_zone, load_timezone, parse_zone, save_timezone,
+};
 pub use view::{QUIZ_HIGH_SCORE, SESSION_VIEW_VERSION, SessionView};
 
 use crate::StoreError;

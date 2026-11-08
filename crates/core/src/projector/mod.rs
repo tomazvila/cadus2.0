@@ -20,9 +20,9 @@
 //!
 //! Time
 //! ----
-//! Velocity, "today", and the streak read `t_ref`, the LAST event's instant, never a
-//! wall clock (trap T10). Only `built_from_ts` carries `now`, and the parity blob drops
-//! that field.
+//! Velocity, "today", the streak, and `built_from_ts` read the request clock `now`.
+//! This departs from 1.0 on purpose (trap T10). 1.0 read the LAST event's instant, so
+//! it showed a stale day after idle days. The parity blob drops `built_from_ts`.
 //!
 //! Iteration order
 //! ---------------
@@ -70,7 +70,8 @@ pub use regrade::apply_regrades;
 /// Version 8 divides the velocity by the days the history covers.
 /// Version 9 passes a failed knowledge point on a passed confirmation item.
 /// Version 10 reads the daily XP goal from the latest `goal_set` event.
-pub const PROJECTOR_VERSION: i64 = 10;
+/// Version 11 judges each streak day against the goal in force at the end of that day.
+pub const PROJECTOR_VERSION: i64 = 11;
 
 /// The neutral prior a placed topic's diagnostic answers fold onto (`projector.py:98`).
 pub const ABILITY_SEED_PRIOR: f64 = 0.5;
@@ -148,7 +149,13 @@ pub struct Projector<'a> {
     graph: &'a Curriculum,
     cfg: &'a Config,
     zone: Tz,
+    /// The goal in force now: the latest valid `goal_set`, or `base_goal`.
     goal: i64,
+    /// The goal before the first `goal_set`. [`Projector::with_goal`] sets it.
+    base_goal: i64,
+    /// Every valid `goal_set` as `(instant, goal)`, in log order. It is a light
+    /// index. The streak judges each day against the goal in force at its end.
+    goal_history: Vec<(i64, i64)>,
 
     /// The FIRe topic states: the expensive part, seeded from a cache on resume.
     topics: BTreeMap<String, TopicState>,
@@ -201,6 +208,8 @@ impl<'a> Projector<'a> {
             cfg,
             zone: Tz::UTC,
             goal: DEFAULT_XP_GOAL,
+            base_goal: DEFAULT_XP_GOAL,
+            goal_history: Vec::new(),
             topics: BTreeMap::new(),
             enrolled_course: None,
             xp_events: Vec::new(),
@@ -239,6 +248,7 @@ impl<'a> Projector<'a> {
     #[must_use]
     pub const fn with_goal(mut self, goal: i64) -> Self {
         self.goal = goal;
+        self.base_goal = goal;
         self
     }
 
@@ -313,7 +323,7 @@ impl<'a> Projector<'a> {
             Event::DiagnosticAnswer(body) => self.on_diagnostic_answer(body),
             Event::DiagnosticPlaced(body) => self.on_diagnostic_placed(body, ts, apply_fire),
             Event::ProfileReset(body) => self.on_profile_reset(body, apply_fire),
-            Event::GoalSet(body) => self.on_goal_set(body),
+            Event::GoalSet(body) => self.on_goal_set(body, ts),
             Event::TaskServed(body) => self.on_task_served(body),
             Event::IntegratedAttempt(body) => self.on_integrated_attempt(body, apply_fire),
             Event::IntegratedServed(body) => self.integrated_journey.served(body),

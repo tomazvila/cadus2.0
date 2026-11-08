@@ -203,6 +203,7 @@ export function createDemoApi(): ApiClient {
   let hintCount = 0;
   let open: string | null = null;
   let goal = 40;
+  let demoZone: string | null = null;
   // The placement: the same three canned probes `api/diag.ts` walks for a screen that takes
   // the port on its own. One adapter per CLIENT, so one test never poisons the next, and
   // this pair keeps the client surface whole: every row of `ROUTES` has a method on both
@@ -270,6 +271,7 @@ export function createDemoApi(): ApiClient {
         drill_due: false,
         frontier: 4,
         frontier_wait: null,
+        timezone: demoZone,
         due_reviews: 2,
         nearly_due: 1,
         mastery: { practiced: 9, inferred: 6, total: 50, to_confirm: ['whole-numbers'] },
@@ -337,6 +339,11 @@ export function createDemoApi(): ApiClient {
 
     reviewSoon: (topicId) => reply({ topic: topicId, review_soon: true }),
 
+    setTimezone: (timezone) => {
+      demoZone = timezone;
+      return reply({ timezone });
+    },
+
     setXpGoal: (value) => {
       goal = value;
       return reply({ goal, xp: { total: 340, today: 12, goal, streak_days: 3 } });
@@ -380,6 +387,7 @@ export function createDemoApi(): ApiClient {
         course_complete: false,
         blocked: [],
         frontier_wait: null,
+        timezone: demoZone,
       }),
 
     // SERVE-idem: the SAME problem comes back until an answer commits it. `cursor` is read

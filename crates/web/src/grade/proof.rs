@@ -113,7 +113,8 @@ pub async fn proof_continue(request: TaskWithBody) -> Result<Json<Value>, ApiErr
     for extra in moved.events() {
         store(&state, append_event(&mut tx, user_id, &extra, None)).await?;
     }
-    let input = projection_input(content, now);
+    let zone = zone_in(&state, content, &mut tx, user_id).await?;
+    let input = projection_input(content, &zone, now);
     store(&state, project_and_save(&mut tx, user_id, &input, None)).await?;
 
     let progress = progress_for(&mut scratch, &task, graph);
@@ -265,7 +266,8 @@ pub(super) async fn revise_in_lesson(
     for extra in moved.events() {
         store(state, append_event(&mut tx, user_id, &extra, None)).await?;
     }
-    let input = projection_input(content, now);
+    let zone = zone_in(state, content, &mut tx, user_id).await?;
+    let input = projection_input(content, &zone, now);
     store(state, project_and_save(&mut tx, user_id, &input, None)).await?;
     let progress = progress_for(&mut scratch, task, graph);
     let closed = task_moved_on(progress, TaskType::Lesson, &moved);

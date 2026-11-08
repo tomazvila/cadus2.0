@@ -149,7 +149,8 @@ pub(super) async fn record_handoff(
     )
     .await?
     {
-        let input = projection_input(request.content, request.at);
+        let zone = zone_in(request.state, request.content, tx, request.user_id).await?;
+        let input = projection_input(request.content, &zone, request.at);
         store(
             request.state,
             project_and_save(tx, request.user_id, &input, None),

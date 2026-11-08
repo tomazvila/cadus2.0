@@ -14,7 +14,8 @@ use std::collections::{BTreeMap, BTreeSet};
 use chrono::NaiveDate;
 
 use cadus_core::learner::TopicState;
-use cadus_core::selector::{QuizPlan, QuizSampler, quiz_composer, quiz_is_due};
+use cadus_core::numeric::Tz;
+use cadus_core::selector::{QuizPlan, QuizSampler, StudyCalendar, quiz_composer, quiz_is_due};
 use common::selector::{
     cfg, graph_of, id_set, ids, learned, quiz_last_on, sampler, ten_learned, topic,
 };
@@ -170,7 +171,8 @@ fn a_study_day_on_the_last_quiz_date_does_not_count() {
         &graph,
         &cfg,
         now,
-        Some(&from_quiz_day)
+        StudyCalendar::new(Tz::UTC, Some(&from_quiz_day)),
+        None
     ));
     let after_quiz_day: Vec<NaiveDate> = (2..=8)
         .map(|day| NaiveDate::from_ymd_opt(2026, 7, day).unwrap())
@@ -181,7 +183,8 @@ fn a_study_day_on_the_last_quiz_date_does_not_count() {
         &graph,
         &cfg,
         now,
-        Some(&after_quiz_day)
+        StudyCalendar::new(Tz::UTC, Some(&after_quiz_day)),
+        None
     ));
 }
 

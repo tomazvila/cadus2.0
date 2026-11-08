@@ -192,6 +192,7 @@ export function createIntegratedDemoApi(): ApiClient {
       course_complete: false,
       blocked: [],
       frontier_wait: null,
+      timezone: null,
     }),
     taskTeach: async (taskId) => {
       requireKnown(taskId);

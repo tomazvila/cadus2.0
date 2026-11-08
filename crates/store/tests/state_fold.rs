@@ -14,7 +14,7 @@ use cadus_core::learner::TopicState;
 use cadus_store::begin_tenant;
 use cadus_store::state::{append_event, load_session_view, project_and_save, project_current};
 use cadus_store::test_support::TestDb;
-use common::events::{BASE_US, end, regraded, start};
+use common::events::{BASE_US, end, regraded, review, start};
 use common::state::{
     Scene, append_all, open_first_session, open_locked, open_with, read_cache, read_view,
 };
@@ -329,6 +329,74 @@ async fn a_stored_view_without_the_failure_map_is_rebuilt_from_the_log() {
         assert_eq!(view.lesson_failures.len(), 1);
         assert!(view.already_failed("addition", Some("kp1")));
         assert_eq!(view.current_session.as_deref(), Some("s_2026-01-01a"));
+    })
+    .await;
+}
+
+/// One day in microseconds.
+const DAY_US: i64 = 86_400_000_000;
+
+/// The input of the micro fixture with the clock at `at_us`.
+fn input_at<'a>(scene: &'a Scene, at_us: i64) -> cadus_core::projector::ProjectionInput<'a> {
+    cadus_core::projector::ProjectionInput::new(
+        &scene.fixture.graph,
+        &scene.fixture.cfg,
+        Timestamp::from_micros(at_us),
+    )
+}
+
+/// A cached model of day D resumes on day D and does not resume on day D+1.
+///
+/// The test writes a marker into the stored `xp.today`. A resume returns the
+/// marker. A fold returns the real value, which is 0 on the idle day.
+#[tokio::test]
+async fn a_cached_model_of_an_earlier_day_does_not_resume() {
+    TestDb::with(|db| async move {
+        let user = db.seed_user("clock@example.com").await;
+        let scene = Scene::new(&db);
+        let day_d = input_at(&scene, BASE_US);
+        let mut tx = open_with(
+            &scene.handle,
+            user,
+            &[
+                (&start("s_2026-01-01a"), None),
+                (&review(Timestamp::from_micros(BASE_US), 46.5), None),
+            ],
+        )
+        .await;
+        let saved = project_and_save(&mut tx, user, &day_d, None).await.unwrap();
+        assert_eq!(saved.model.xp.today, 46);
+        tx.commit().await.unwrap();
+
+        sqlx::query(
+            "UPDATE learner_models
+             SET model = jsonb_set(model, '{xp,today}', '999') WHERE user_id = $1",
+        )
+        .bind(user)
+        .execute(&db.admin)
+        .await
+        .unwrap();
+
+        // The same day: the cached model resumes, marker included.
+        let mut tx = begin_tenant(scene.handle.pool(), user).await.unwrap();
+        let same_day = project_current(&mut tx, user, &input_at(&scene, BASE_US + 3_600_000_000))
+            .await
+            .unwrap();
+        assert!(!same_day.replayed);
+        assert_eq!(same_day.model.xp.today, 999, "the same day must resume");
+        tx.rollback().await.unwrap();
+
+        // The next day with no new events: the fold runs again with the new clock.
+        let mut tx = begin_tenant(scene.handle.pool(), user).await.unwrap();
+        let next_day = project_current(&mut tx, user, &input_at(&scene, BASE_US + DAY_US))
+            .await
+            .unwrap();
+        assert!(!next_day.replayed);
+        assert_eq!(next_day.through_seq, saved.through_seq);
+        assert_eq!(next_day.model.xp.today, 0);
+        assert_eq!(next_day.model.xp.total, 46);
+        assert_eq!(next_day.model.xp.streak_days, 1);
+        tx.rollback().await.unwrap();
     })
     .await;
 }

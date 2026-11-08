@@ -45,6 +45,7 @@ import type {
   SignupResponse,
   ReviewSoonResponse,
   XpGoalResponse,
+  TimezoneResponse,
   StatusResponse,
   TaskAnswerResponse,
   QuizResultResponse,
@@ -120,6 +121,7 @@ export const api: ApiClient = {
   reviewSoon: (topicId) =>
     request<ReviewSoonResponse>('POST', `/topics/${seg(topicId)}/review-soon`, {}),
   setXpGoal: (goal) => request<XpGoalResponse>('POST', '/goal/xp', { goal }),
+  setTimezone: (timezone) => request<TimezoneResponse>('PUT', '/settings/timezone', { timezone }),
 
   // --- The session and the study loop -------------------------------------
   sessionStart: () => request<SessionStartResponse>('POST', '/session/start', {}),

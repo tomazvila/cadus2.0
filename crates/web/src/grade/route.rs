@@ -14,6 +14,16 @@ fn expected_time(graph: &Curriculum, served: &ServedProblem) -> Option<i64> {
         .map(|topic| topic.expected_time_secs)
 }
 
+/// Whether the served problem is a supplemental practice item (the feedback chain).
+fn has_practice_digest(served: &ServedProblem) -> bool {
+    served
+        .rework
+        .as_ref()
+        .and_then(|value| value.get("digest"))
+        .and_then(Value::as_str)
+        .is_some()
+}
+
 /// The answer kind of the served problem.
 ///
 /// EVERY kind reaches the grade path now (D-F1, D-F2). The route no longer
@@ -160,7 +170,9 @@ pub async fn answer(request: TaskWithBody) -> Result<Json<Value>, ApiError> {
         )
     );
     let mut equivalence_hit = None;
-    if !verified_answer && !grade.correct && !written_proof && !closed_item && !no_check {
+    let checkable =
+        !verified_answer && !grade.correct && !written_proof && !closed_item && !no_check;
+    if checkable {
         match equivalence::lookup(&state, &mut tx, &served, &submitted.answer).await {
             Ok(Some(equivalence::Cached::Accepted(verdict))) => {
                 grade = Grade {
@@ -181,6 +193,20 @@ pub async fn answer(request: TaskWithBody) -> Result<Json<Value>, ApiError> {
     }
     // T6, spec section 7: one count per grade DECISION, taken with no model call.
     state.metrics.count_grade(metrics::grade_result(&grade));
+    // D-L6: an answer that goes to the background check is PENDING, not a miss.
+    // The attempt is recorded as ungraded, so no miss rule reads it: no
+    // `teach_first`, no `remediation_triggered`, no `fail_after` count. The
+    // verdict of the check, or its refusal, decides the miss later.
+    let awaits_check = checkable
+        && state.background_check
+        && !grade.correct
+        && !matches!(equivalence_hit, Some(equivalence::Cached::Refused(_)))
+        && !(task.task_type == TaskType::Quiz && !has_practice_digest(&served));
+    if awaits_check {
+        grade.outcome = AttemptOutcome::Ungraded {
+            reason: cadus_store::equivalence::PENDING_REASON.to_owned(),
+        };
+    }
     let mut error_tags = grade.error_tags.clone();
     error_tags.extend(timing_tags.iter().cloned());
     scratch.active_secs += elapsed_of(secs);
@@ -212,7 +238,10 @@ pub async fn answer(request: TaskWithBody) -> Result<Json<Value>, ApiError> {
         attempt_index(&events, &task.task_id),
     )?;
 
-    let recorded = attempt;
+    let mut recorded = attempt;
+    if awaits_check {
+        recorded.grader_note = Some(cadus_store::equivalence::PENDING_REASON.to_owned());
+    }
     let attempt_id = recorded.attempt_id.clone();
     feedback::update_practice(&mut scratch, &task_id, &served, &recorded);
 
@@ -300,23 +329,18 @@ pub async fn answer(request: TaskWithBody) -> Result<Json<Value>, ApiError> {
     // Amendment K: on a wrong or unparseable answer with no cached verdict,
     // the background check is enqueued in the same transaction. A miss that
     // was flipped by the cache carries no job (the verdict is already here).
-    let equivalence_job = if grade.correct || written_proof || closed_item || no_check {
-        None
+    let equivalence_job = if awaits_check {
+        equivalence::enqueue(
+            &state,
+            &mut tx,
+            user_id,
+            &attempt_id,
+            &served,
+            &submitted.answer,
+        )
+        .await?
     } else {
-        match equivalence_hit {
-            Some(equivalence::Cached::Refused(_)) | None => {
-                equivalence::enqueue(
-                    &state,
-                    &mut tx,
-                    user_id,
-                    &attempt_id,
-                    &served,
-                    &submitted.answer,
-                )
-                .await?
-            }
-            Some(equivalence::Cached::Accepted(_)) => None,
-        }
+        None
     };
     let equivalence_field = equivalence::reply_field(
         equivalence_hit.as_ref(),
@@ -503,7 +527,8 @@ async fn mixed_hand_on(
     let appended =
         record_first_serve(state, tx, user_id, next_task, &plan.session, events, now).await?;
     if appended {
-        let input = projection_input(content, now);
+        let zone = zone_in(state, content, tx, user_id).await?;
+        let input = projection_input(content, &zone, now);
         store(state, project_and_save(tx, user_id, &input, None)).await?;
     }
     payload["task_id"] = json!(other);
@@ -636,7 +661,8 @@ pub(super) async fn advance_and_fold(
     if let Some(probe) = crate::report::probe::probe_event(&content.cfg, recorded, events, now) {
         store(state, append_event(tx, user_id, &probe, None)).await?;
     }
-    let input = projection_input(content, now);
+    let zone = zone_in(state, content, tx, user_id).await?;
+    let input = projection_input(content, &zone, now);
     store(state, project_and_save(tx, user_id, &input, None)).await?;
     Ok(moved)
 }

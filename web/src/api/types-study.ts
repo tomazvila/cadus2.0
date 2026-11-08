@@ -109,6 +109,8 @@ export interface SessionPlanResponse {
   blocked: BlockedTask[];
   /** Set when every open lesson waits in the retry wait. Null otherwise. */
   frontier_wait: FrontierWait | null;
+  /** The time zone the server stored for the learner (D-TZ1), or null before the browser reported one. */
+  timezone: string | null;
   /**
    * D-PR1: every open revision chain (lesson and review), oldest first. A lesson chain names
    * the plan task that carries it.
@@ -477,6 +479,13 @@ export interface AnswerContractHint {
 }
 
 export interface AnswerResponse {
+  /**
+   * A new day started while the learner typed. The answer is graded in the old session,
+   * which is closed now. The view loads the plan of today after the verdict.
+   */
+  rolled_over?: boolean;
+  /** The line to show with `rolled_over`. */
+  rolled_over_notice?: string;
   /** The notation hint text of a wrong-form answer, when the grader sends one. */
   notation?: string | boolean;
   /**
@@ -686,6 +695,14 @@ export interface EquivalencePoll {
     accepted_form?: string;
     /** The XP the corrected attempt earned. */
     xp?: number;
+    /** A refused verdict (D-L6): the worked solution of the item. */
+    solution?: string;
+    /** A refused verdict (D-L6): the task status the miss rules gave. */
+    task_status?: TaskStatus;
+    /** A refused verdict (D-L6): the follow-up the miss rules wrote. */
+    remediation?: Remediation[];
+    /** A refused verdict (D-L6): the lesson page to read before the next problem. */
+    teach_first?: { topic: string; kp: string | null };
   };
 }
 

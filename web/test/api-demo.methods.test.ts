@@ -214,6 +214,7 @@ describe('the demo payloads, literally', () => {
     vi.useFakeTimers();
     expect(await settle(createDemoApi().getStatus())).toEqual({
       frontier_wait: null,
+      timezone: null,
       ungraded: 0,
       last_topic: { id: 'whole-numbers', name: 'Whole numbers' },
       last_active_at: '2026-08-29T16:30:00Z',
@@ -300,6 +301,7 @@ describe('the demo payloads, literally', () => {
       course_complete: false,
       blocked: [],
       frontier_wait: null,
+      timezone: null,
     });
     expect((await settle(demo.sessionEnd())).session).toBe('demo-session');
   });

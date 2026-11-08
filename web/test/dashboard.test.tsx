@@ -261,7 +261,7 @@ describe('the dashboard', () => {
   });
 
   it('shows the service refusal of a quiz during the retake wait, and goes nowhere', async () => {
-    const message = 'You can try another quiz on 2026-10-28. A quiz under 80% waits one day.';
+    const message = 'You can try another quiz tomorrow at 18:35 UTC. A quiz under 80% waits 24 hours.';
     const startQuizRound = vi.fn(async () => { throw new ApiError(409, 'quiz_retake_wait', message); });
     const view = await mount({ api: stubApi({ startQuizRound }) });
     await pressInMenu('Continue');

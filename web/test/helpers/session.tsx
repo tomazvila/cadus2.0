@@ -70,6 +70,7 @@ export const planOf = (...tasks: PlanTask[]): SessionPlanResponse => ({
   course_complete: false,
   blocked: [],
   frontier_wait: null,
+  timezone: null,
 });
 
 export const graded = (over: Partial<AnswerResponse> = {}): AnswerResponse => {

@@ -133,7 +133,9 @@ async fn binary_exits_3_with_a_superuser_dsn() {
                 .env("BIND_ADDR", "127.0.0.1:0"),
         );
 
-        let (code, stderr) = exit_of(child, Duration::from_secs(10), "boot guard");
+        // The boot guard of a debug binary on a loaded box takes the same wait as
+        // every other binary start (`START_WAIT`), not a 10 s limit of its own.
+        let (code, stderr) = exit_of(child, START_WAIT, "boot guard");
 
         assert_eq!(code, Some(3));
         assert!(

@@ -49,6 +49,10 @@ describe('the route table mirrors create_app', () => {
     expect(ROUTES.filter((r) => r.method === 'POST')).toHaveLength(
       routeFixture.routes.filter((r) => r.method === 'POST').length,
     );
+    // The one PUT route is the learner time zone (D-TZ1).
+    expect(ROUTES.filter((r) => r.method === 'PUT').map((r) => r.path)).toEqual([
+      '/api/settings/timezone',
+    ]);
   });
 
   it('reads a fixture that the Rust dump wrote', () => {

@@ -34,6 +34,9 @@ pub struct FrontierReport {
 }
 
 /// Report the open frontier of `course_id` at `t_us`.
+///
+/// `failed_at` maps a topic id to the instant of its newest lesson failure. The
+/// retry wait of a topic starts there. A topic with no entry waits from its `t0`.
 #[must_use]
 pub fn frontier_report(
     states: &BTreeMap<String, TopicState>,
@@ -41,8 +44,9 @@ pub fn frontier_report(
     cfg: &Config,
     t_us: i64,
     course_id: Option<&str>,
+    failed_at: Option<&BTreeMap<String, i64>>,
 ) -> FrontierReport {
-    let front = Frontier::new(states, graph, cfg, t_us, course_id, None);
+    let front = Frontier::new(states, graph, cfg, t_us, course_id, None, failed_at);
     let wait = match (front.blocked_topic, front.blocked_until) {
         (Some(topic), Some(until_us)) => Some(FrontierWait { topic, until_us }),
         _ => None,
@@ -80,7 +84,9 @@ impl Frontier {
         t_us: i64,
         course_id: Option<&str>,
         chain: Option<&BTreeSet<String>>,
+        failed_at: Option<&BTreeMap<String, i64>>,
     ) -> Self {
+        let failed_of = |tid: &str| failed_at.and_then(|map| map.get(tid).copied());
         let default = TopicState::default();
         let known = known_set(states, graph);
         let course_topics = course_scope(graph, course_id);
@@ -93,16 +99,21 @@ impl Frontier {
         if let Some(chain) = chain {
             ids.retain(|tid| chain.contains(tid));
         }
-        let (blocked, available): (Vec<String>, Vec<String>) = ids
-            .into_iter()
-            .partition(|tid| in_retry_delay(states.get(tid).unwrap_or(&default), cfg, t_us));
+        let (blocked, available): (Vec<String>, Vec<String>) = ids.into_iter().partition(|tid| {
+            in_retry_delay(
+                states.get(tid).unwrap_or(&default),
+                cfg,
+                t_us,
+                failed_of(tid),
+            )
+        });
         // A blocked frontier is one with lessons and none available. With no
         // lesson at all `blocked` is empty and the minimum is `None` as well.
         let first_open = if available.is_empty() {
             blocked
                 .iter()
                 .filter_map(|tid| {
-                    let at = retry_available_at(states.get(tid)?, cfg)?;
+                    let at = retry_available_at(states.get(tid)?, cfg, failed_of(tid))?;
                     Some((at, tid))
                 })
                 .min()

@@ -10,8 +10,9 @@
 //! 2. a cache hit skips the model: the endpoint records zero calls;
 //! 3. the timeout path: an endpoint that never answers returns the row to
 //!    `pending` (a later pass folds it) and appends no correction;
-//! 4. a NOT verdict keeps the deterministic wrong: no correction, the reason
-//!    stands in the result and in the cache.
+//! 4. a NOT verdict appends a `regraded` correction with the outcome
+//!    `incorrect` (D-L6): the answer waited as ungraded, and the refusal makes
+//!    it a decided miss. The reason stands in the result and in the cache.
 //!
 //! Every expected value is a literal of the test that reads it.
 
@@ -260,10 +261,10 @@ async fn the_timeout_path_returns_the_row_and_lands_nothing() {
     .await;
 }
 
-/// (4) A NOT verdict keeps the deterministic wrong: no correction, and the
-/// reason stands in the result.
+/// (4) A NOT verdict appends the `incorrect` correction (D-L6), and the reason
+/// stands in the result and in the correction.
 #[tokio::test]
-async fn a_not_verdict_keeps_the_deterministic_wrong() {
+async fn a_not_verdict_appends_the_incorrect_correction() {
     TestDb::with(|db| async move {
         let db: &TestDb = db.as_ref();
         let server = FakeModel::start(vec![not_reply()]).await;
@@ -283,14 +284,25 @@ async fn a_not_verdict_keeps_the_deterministic_wrong() {
             result["reason"],
             json!("The verdict part disagrees with the key")
         );
-        let corrections = sqlx::query_scalar::<_, i64>(
-            "SELECT count(*) FROM events WHERE user_id = $1 AND type = 'regraded'",
+        let correction = sqlx::query_scalar::<_, Value>(
+            "SELECT payload FROM events WHERE user_id = $1 AND type = 'regraded'",
         )
         .bind(alice)
         .fetch_one(&db.admin)
         .await
         .unwrap();
-        assert_eq!(corrections, 0, "the deterministic wrong stands");
+        assert_eq!(correction["attempts"][0]["attempt_id"], json!("attempt-1"));
+        assert_eq!(correction["attempts"][0]["outcome"], json!("incorrect"));
+        assert_eq!(
+            correction["attempts"][0]["grader_note"],
+            json!("equivalence (background model): refused")
+        );
+        assert!(
+            correction["reason"]
+                .as_str()
+                .unwrap()
+                .contains("The verdict part disagrees with the key")
+        );
     })
     .await;
 }
@@ -321,6 +333,15 @@ async fn the_daily_cap_refuses_the_call() {
             .unwrap();
         assert_eq!(report.outcome, Outcome::Capped, "{report:?}");
         assert_eq!(server.call_count(), 0, "the cap answered before the model");
+        // D-F2: an outage is never a miss. The attempt stays ungraded.
+        let corrections = sqlx::query_scalar::<_, i64>(
+            "SELECT count(*) FROM events WHERE user_id = $1 AND type = 'regraded'",
+        )
+        .bind(alice)
+        .fetch_one(&db.admin)
+        .await
+        .unwrap();
+        assert_eq!(corrections, 0, "the cap appends no correction");
     })
     .await;
 }

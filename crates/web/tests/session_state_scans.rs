@@ -10,6 +10,7 @@ use common::*;
 use cadus_core::event::{
     EnrollReason, Event, SchemaVersion, Slug, TaskType, Timestamp, WorkQuality,
 };
+use cadus_core::numeric::Tz;
 use cadus_store::state::{append_event, lock_web_state};
 use cadus_store::{DEFAULT_CLIENT_TIMEOUT_MS, Db, begin_tenant};
 use cadus_web::session::{
@@ -155,7 +156,7 @@ fn last_drill_at_keeps_the_last_served_drill() {
 fn active_study_days_counts_distinct_attempt_dates() {
     // No attempt at all, only lessons: the F12 cadence stands still.
     let none = vec![row(1, lesson("s_2026-01-01a", "addition", 1.0, true, 0))];
-    assert_eq!(active_study_days(&none).len(), 0);
+    assert_eq!(active_study_days(&none, Tz::UTC).len(), 0);
 
     // Two attempts on 2026-01-01 and one on 2026-01-03. The 2nd of January
     // carries a lesson only, so it is not an active study day.
@@ -165,13 +166,30 @@ fn active_study_days_counts_distinct_attempt_dates() {
         row(3, lesson("s_2026-01-01a", "addition", 1.0, true, DAY_US)),
         row(4, graded("a3", 2 * DAY_US)),
     ];
-    let days = active_study_days(&events);
+    let days = active_study_days(&events, Tz::UTC);
     assert_eq!(
         days,
         vec![
             NaiveDate::from_ymd_opt(2026, 1, 1).unwrap(),
             NaiveDate::from_ymd_opt(2026, 1, 3).unwrap(),
         ]
+    );
+}
+
+/// The same attempts read as local days: two attempts either side of 00:00 UTC are
+/// one study day in Vilnius (UTC+2 in winter), and two days in UTC (D-TZ1).
+#[test]
+fn active_study_days_reads_the_zone_of_the_learner() {
+    // 2026-01-01 23:30 UTC and 2026-01-02 00:30 UTC, as offsets from the base instant.
+    let base = 84_600_000_000;
+    let events = vec![
+        row(1, graded("a1", base)),
+        row(2, graded("a2", base + 3_600_000_000)),
+    ];
+    assert_eq!(active_study_days(&events, Tz::UTC).len(), 2);
+    assert_eq!(
+        active_study_days(&events, Tz::Europe__Vilnius),
+        vec![NaiveDate::from_ymd_opt(2026, 1, 2).unwrap()]
     );
 }
 

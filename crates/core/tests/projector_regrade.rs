@@ -23,8 +23,10 @@ const STREAM_1_EVENTS: usize = 47;
 /// `T0` of the 1.0 regrade tests (`tests/test_regrade.py:44`).
 const T0: &str = "2026-08-17T16:30:00Z";
 
-/// The instant the regrade folds build at.
-const REGRADE_NOW: &str = "2026-08-19T16:30:00Z";
+/// The instant the regrade folds build at: the graded day. The 1.0 literals below read
+/// "today" off the last event, and the 2.0 fold reads the clock, so the clock stands on
+/// that day.
+const REGRADE_NOW: &str = T0;
 
 // --------------------------------------------------------------------------- //
 // apply_regrades — the substitution (spec section 8, tests/test_regrade.py)
@@ -264,7 +266,7 @@ fn a_correction_written_forty_days_later_lands_on_the_graded_day() {
     let mut events = blowoff_task("[]");
     events.push(correction("2026-09-26T16:30:00Z", ""));
     // 7.0 lands on 2026-08-17, the graded day, not on the day the correction was written:
-    // `apply_regrades` consumes the correction before the fold, so it never moves `t_ref`.
+    // `apply_regrades` consumes the correction before the fold, so the clock stays on the graded day.
     let model = regrade_fold(&events, &graph);
     assert_eq!(model.xp.today, 7);
     assert_eq!(model.xp.total, 7);
@@ -321,7 +323,7 @@ fn the_projector_version_is_stamped_on_a_minimal_fold() {
         &[regrade_attempt("a1", T0, "task-1", "blowoff", "[]")],
         &graph,
     );
-    assert_eq!(model.projector_version, Some(10));
+    assert_eq!(model.projector_version, Some(11));
 }
 
 #[test]

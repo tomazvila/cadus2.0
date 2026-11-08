@@ -20,7 +20,7 @@ mod common;
 use cadus_core::answer::{AnswerContract, Quantity};
 use cadus_store::test_support::TestDb;
 use cadus_web::equivalence::{cache_item_digest, cache_key, item_digest};
-use common::{LESSON, PROBLEM_ID, answer_task_ok, lesson_app, lesson_learner, lesson_problem};
+use common::{LESSON, PROBLEM_ID, answer_task_ok, checked_app, lesson_learner, lesson_problem};
 use serde_json::json;
 use sqlx::types::Uuid;
 
@@ -60,7 +60,7 @@ async fn the_owners_case_grades_correct_through_the_cached_verdict() {
         .await
         .unwrap();
 
-        let app = lesson_app(&db);
+        let app = checked_app(&db);
         let reply = answer_task_ok(
             &app,
             user,
@@ -92,7 +92,7 @@ async fn a_miss_enqueues_and_serves_the_next_task() {
     TestDb::with(|db| async move {
         let served = owner_case();
         let user = lesson_learner(&db, "pending-case@example.test", served.clone()).await;
-        let app = lesson_app(&db);
+        let app = checked_app(&db);
         let reply = answer_task_ok(
             &app,
             user,
@@ -148,7 +148,7 @@ async fn a_cached_not_keeps_the_deterministic_wrong_and_shows_the_reason() {
         .await
         .unwrap();
 
-        let app = lesson_app(&db);
+        let app = checked_app(&db);
         let reply = answer_task_ok(
             &app,
             user,
@@ -175,7 +175,7 @@ async fn a_deterministic_correct_answer_skips_the_equivalence_path() {
     TestDb::with(|db| async move {
         let served = owner_case();
         let user = lesson_learner(&db, "correct-case@example.test", served.clone()).await;
-        let app = lesson_app(&db);
+        let app = checked_app(&db);
         let reply = answer_task_ok(
             &app,
             user,
@@ -225,7 +225,7 @@ async fn a_unit_policy_does_not_reuse_an_old_accepted_answer_for_the_same_text_k
         .await
         .unwrap();
 
-        let app = lesson_app(&db);
+        let app = checked_app(&db);
         let reply = answer_task_ok(
             &app,
             user,
@@ -233,7 +233,7 @@ async fn a_unit_policy_does_not_reuse_an_old_accepted_answer_for_the_same_text_k
             json!({"problem_id": PROBLEM_ID, "answer": answer}),
         )
         .await;
-        assert_eq!(reply["correct"], json!(false), "{reply}");
+        assert_eq!(reply["outcome"], json!("ungraded"), "{reply}");
         assert_eq!(reply["equivalence"]["status"], json!("pending"), "{reply}");
         assert_ne!(cache_item_digest(&served), item_digest(&served));
     })
@@ -267,7 +267,7 @@ async fn a_unit_cache_uses_its_versioned_identity_and_non_unit_identity_stays_co
             .await
             .unwrap();
 
-        let app = lesson_app(&db);
+        let app = checked_app(&db);
         let reply = answer_task_ok(
             &app,
             user,
@@ -288,7 +288,7 @@ async fn a_unit_cache_uses_its_versioned_identity_and_non_unit_identity_stays_co
 async fn unit_notation_is_deterministic_and_unsupported_input_stays_pending() {
     TestDb::with(|db| async move {
         let served = unit_case();
-        let app = lesson_app(&db);
+        let app = checked_app(&db);
         let normal_user =
             lesson_learner(&db, "unit-normal-notation@example.test", served.clone()).await;
         let normal = answer_task_ok(

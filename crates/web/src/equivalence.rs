@@ -171,6 +171,7 @@ pub async fn enqueue(
             .as_ref()
             .map(|contract| serde_json::to_string(contract).unwrap_or_default()),
         given_answer: answer.to_owned(),
+        solution: served.solution_sketch.clone(),
     };
     let document =
         serde_json::to_value(&payload).map_err(|_| ApiError::internal("equivalence payload"))?;
@@ -260,6 +261,7 @@ pub fn poll_view(
     row: &equivalence::JobRow,
     detail: Option<&equivalence::JobDetail>,
     xp: Option<f64>,
+    refused: Option<&crate::grade::RefusedLanding>,
 ) -> Value {
     let steps: Vec<Value> = detail
         .map(|detail| {
@@ -311,11 +313,43 @@ pub fn poll_view(
             status["xp"] = json!(xp);
         }
     }
+    if status["status"] == STATUS_REFUSED {
+        refused_fields(&mut status, detail, refused);
+    }
     json!({
         "id": row.id,
         "attempt_id": row.attempt_id,
         "verdict": status,
     })
+}
+
+/// The parts of a refused verdict (D-L6): the solution of the item, and what
+/// the miss rules decided when this poll landed the refusal.
+fn refused_fields(
+    status: &mut Value,
+    detail: Option<&equivalence::JobDetail>,
+    landing: Option<&crate::grade::RefusedLanding>,
+) {
+    let solution = detail
+        .and_then(|detail| {
+            serde_json::from_value::<equivalence::JobPayload>(detail.payload.clone()).ok()
+        })
+        .and_then(|payload| payload.solution);
+    if let Some(solution) = solution {
+        status["solution"] = json!(solution);
+    }
+    let Some(landing) = landing else {
+        return;
+    };
+    if let Some(task_status) = landing.task_status {
+        status["task_status"] = json!(task_status);
+    }
+    if !landing.remediation.is_empty() {
+        status["remediation"] = json!(landing.remediation);
+    }
+    if let Some(page) = &landing.teach_first {
+        status["teach_first"] = page.clone();
+    }
 }
 
 /// `GET /api/equivalence/{id}`: the standing verdict of one job.
@@ -341,6 +375,22 @@ pub(crate) async fn poll(
             .as_ref()
             .and_then(|doc| serde_json::from_value::<Verdict>(doc.clone()).ok())
             .is_some_and(|verdict| verdict.equivalent);
+    let refused = row.status == JOB_DONE
+        && row
+            .result
+            .as_ref()
+            .and_then(|doc| serde_json::from_value::<Verdict>(doc.clone()).ok())
+            .is_some_and(|verdict| !verdict.equivalent);
+    let mut landing = None;
+    if refused && detail.as_ref().is_some_and(|detail| !detail.landed) {
+        // The first poll that reads a refused job runs the miss rules the grade
+        // route skipped while the answer was pending (D-L6). A failure leaves
+        // the job un-landed, and the next poll tries again.
+        match crate::grade::land_refused(&state, user_id, id, &row.attempt_id).await {
+            Ok(landed) => landing = landed,
+            Err(_) => tracing::warn!(job = %id, "equivalence: the refusal did not land"),
+        }
+    }
     let mut xp = detail.as_ref().and_then(|detail| detail.landed_xp);
     if accepted && detail.as_ref().is_some_and(|detail| !detail.landed) {
         // The first poll that reads an accepted job rewrites the stored
@@ -351,7 +401,7 @@ pub(crate) async fn poll(
             Err(_) => tracing::warn!(job = %id, "equivalence: the rewrite did not land"),
         }
     }
-    Ok(Json(poll_view(&row, detail.as_ref(), xp)))
+    Ok(Json(poll_view(&row, detail.as_ref(), xp, landing.as_ref())))
 }
 
 /// The router of the poll route.

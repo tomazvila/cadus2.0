@@ -329,6 +329,13 @@ A `waiting_owner` row sets the question aside for its learner: the serve path sk
 problem whose `problem_text_hash` equals `problem_hash`. `retired_items` has no `user_id`:
 `cadus_app` reads it, `cadus_admin` inserts, and the serve path skips every hash in it.
 
+## `user_settings.timezone` (D-TZ1)
+
+Migration `0032_user_timezone.sql` adds the nullable column `timezone text` to `user_settings`.
+It holds the IANA name that the browser reports. The row policy of the table covers it. NULL
+means the learner has reported no zone. A change of the stored zone deletes the cached
+`learner_models` row of the learner.
+
 ## The `serving_pool` pop rule (D-O1, C6, A5)
 
 The pop is `cadus_store::pool::pop_with_ring_tx`. It reads at most 8 rows of one
