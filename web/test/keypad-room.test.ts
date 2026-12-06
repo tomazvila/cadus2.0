@@ -1,6 +1,6 @@
 /** `keypadRoom`: the Submit button stays above the keypad, the field below the top bar. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { KEYPAD_ROOM, SETTLE_MS, keypadRoom } from '@/lib/keypad-room';
+import { KEYPAD_ROOM, SECOND_PASS_MS, SETTLE_MS, keypadRoom } from '@/lib/keypad-room';
 
 /** A card with a field and a primary button at the given viewport positions. */
 function card(fieldTop: number, buttonBottom: number): HTMLElement {
@@ -20,6 +20,7 @@ describe('keypadRoom', () => {
   afterEach(() => {
     vi.useRealTimers();
     document.documentElement.style.removeProperty(KEYPAD_ROOM);
+    delete document.documentElement.dataset.keypad;
     document.body.innerHTML = '';
     vi.restoreAllMocks();
   });
@@ -29,10 +30,18 @@ describe('keypadRoom', () => {
     const scroll = vi.spyOn(window, 'scrollBy').mockImplementation(() => undefined);
     keypadRoom(card(400, 640), 174);
     expect(document.documentElement.style.getPropertyValue(KEYPAD_ROOM)).toBe('174px');
+    expect(document.documentElement.dataset.keypad).toBe('open');
     // The scroll waits for the click of the tap that opened the keypad.
     expect(scroll).not.toHaveBeenCalled();
     vi.advanceTimersByTime(SETTLE_MS);
     expect(scroll).toHaveBeenCalledWith({ top: 50, behavior: 'auto' });
+  });
+
+  it('does a second pass, for a row that appears after the first scroll', () => {
+    const scroll = vi.spyOn(window, 'scrollBy').mockImplementation(() => undefined);
+    keypadRoom(card(400, 640), 174);
+    vi.advanceTimersByTime(SETTLE_MS + SECOND_PASS_MS);
+    expect(scroll).toHaveBeenCalledTimes(2);
   });
 
   it('does not scroll when the button is above the keypad', () => {
@@ -54,8 +63,9 @@ describe('keypadRoom', () => {
     const field = card(400, 640);
     keypadRoom(field, 174);
     keypadRoom(field, 0);
-    vi.advanceTimersByTime(SETTLE_MS);
+    vi.advanceTimersByTime(SETTLE_MS + SECOND_PASS_MS);
     expect(document.documentElement.style.getPropertyValue(KEYPAD_ROOM)).toBe('');
+    expect(document.documentElement.dataset.keypad).toBeUndefined();
     expect(scroll).not.toHaveBeenCalled();
   });
 });

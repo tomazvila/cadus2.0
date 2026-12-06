@@ -28,6 +28,9 @@ const MARGIN = 4;
  */
 export const SETTLE_MS = 250;
 
+/** The wait, in ms, between the first scroll and the second pass. */
+export const SECOND_PASS_MS = 450;
+
 let pending: number | undefined;
 
 /** Scroll until the primary button of the card is above a keypad of `height` px. */
@@ -47,8 +50,17 @@ export function keypadRoom(field: HTMLElement, height: number): void {
   window.clearTimeout(pending);
   if (height <= 0) {
     root.style.removeProperty(KEYPAD_ROOM);
+    delete root.dataset.keypad;
     return;
   }
   root.style.setProperty(KEYPAD_ROOM, `${Math.ceil(height)}px`);
-  pending = window.setTimeout(() => { lift(field, height); }, SETTLE_MS);
+  // `fix-answer.css` reads this on a phone on its side: the symbol keys under the field
+  // give way, because the keypad has the same keys and 340 px do not hold both.
+  root.dataset.keypad = 'open';
+  pending = window.setTimeout(() => {
+    lift(field, height);
+    // A second pass: a note or a row that appears after the first pass moves the button
+    // down again (measured on a 320 px tall screen: 28 px). A button in place does not move.
+    pending = window.setTimeout(() => { lift(field, height); }, SECOND_PASS_MS);
+  }, SETTLE_MS);
 }
