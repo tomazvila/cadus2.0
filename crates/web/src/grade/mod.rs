@@ -241,7 +241,7 @@ pub(super) fn has_tag(tags: &[String], tag: &str) -> bool {
 /// The verdict now ships before any prose exists, so the instruction is a
 /// constant and not model output. It is served on every miss and on every
 /// assisted-correct `rework_required` reply (L2, L3).
-pub const RE_SOLVE: &str = "Study the worked solution. Select Done studying to hide it, then solve a fresh problem without help.";
+pub const RE_SOLVE: &str = "Study the worked solution, then solve a fresh problem without help.";
 
 /// The loaded content and the JSON body of a task route that reads one.
 ///

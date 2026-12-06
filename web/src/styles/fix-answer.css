@@ -81,3 +81,21 @@ math-field.answer-editor::part(virtual-keyboard-toggle) { display: none; }
   --variant-keycap-text-active: var(--accent-ink);
   --variant-keycap-background-active: var(--accent);
 }
+
+/* The keypad covers the bottom edge of a phone screen. While it is open, `lib/keypad-room.ts`
+   sets `--keypad-room` to its height: the page gets that much scroll range below the last
+   card, so the Submit button comes above the keypad. */
+body { padding-bottom: var(--keypad-room, 0px); }
+
+/* A finger: a typing-help key with one or two characters ("e", "pi") was 26 to 40 px wide. */
+@media (pointer: coarse) {
+  .notation-chips .notation-chip { min-width: 44px; text-align: center; }
+}
+
+/* A phone on its side: 340 px of height hold the field, the help link, the Submit button and
+   a keypad of 192 px. Less space between the three keeps the button above the keypad. */
+@media (max-height: 500px) {
+  .problem-card .sym-area { margin-top: 0; }
+  .card.problem-card .answer-field { margin-bottom: 0; }
+  .card.problem-card .actions { margin-top: 0; }
+}

@@ -54,7 +54,7 @@ async fn hinted_learner(db: &TestDb, email: &str) -> Uuid {
 }
 
 /// The stock re-solve instruction of D-M5-3, spelled out (spec section 5.5).
-const RE_SOLVE_TEXT: &str = "Study the worked solution. Select Done studying to hide it, then solve a fresh problem without help.";
+const RE_SOLVE_TEXT: &str = "Study the worked solution, then solve a fresh problem without help.";
 
 // --------------------------------------------------------------------------- //
 // Acceptance 1: the section 10 fast-path cases

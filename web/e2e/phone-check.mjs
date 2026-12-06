@@ -1,5 +1,6 @@
 /** Phone-width check (FINISH wave 4 item 4): dashboard, one lesson, one Tier 2
- *  exemplar practice at 390 px — assert no horizontal scroll. */
+ *  exemplar practice at 390 px — assert no horizontal scroll, and that the open keypad
+ *  leaves the Submit button in view. */
 import { chromium, devices } from 'playwright';
 
 const BASE = process.env.BASE ?? 'https://cadus.homelab.tomazvi.la';
@@ -38,6 +39,22 @@ if (editor) {
   const keypad = await page.waitForSelector('.ML__keyboard.is-visible', { timeout: 8000 }).catch(() => null);
   console.log(keypad ? 'keypad open' : 'keypad did NOT open after a tap');
   if (!keypad) fails.push('the keypad did not open after a tap on the field');
+  // The keypad must not cover the Submit button (`lib/keypad-room.ts`). The scroll waits
+  // 250 ms for the click of the tap, so the tap itself must not send an empty answer.
+  await page.waitForTimeout(600);
+  if (keypad) {
+    const room = await page.evaluate(() => ({
+      keypadTop: document.querySelector('.ML__keyboard.is-visible .MLK__plate').getBoundingClientRect().top,
+      submitBottom: document.querySelector('.problem-card .actions .btn-primary').getBoundingClientRect().bottom,
+      fieldTop: document.querySelector('.problem-card .answer-editor').getBoundingClientRect().top,
+      barBottom: document.getElementById('topbar').getBoundingClientRect().bottom,
+      emptyAnswer: document.body.innerText.includes('Type an answer'),
+    }));
+    console.log(`keypad top=${Math.round(room.keypadTop)} submit bottom=${Math.round(room.submitBottom)} field top=${Math.round(room.fieldTop)}`);
+    if (room.submitBottom > room.keypadTop) fails.push(`the keypad covers the Submit button (${room.submitBottom} > ${room.keypadTop})`);
+    if (room.fieldTop < room.barBottom) fails.push('the answer field is under the top bar while the keypad is open');
+    if (room.emptyAnswer) fails.push('the tap on the field sent an empty answer');
+  }
   await page.screenshot({ path: '/tmp/shots/phone-keypad.png' });
   await overflow('lesson-keypad');
   await editor.evaluate((el) => el.blur());

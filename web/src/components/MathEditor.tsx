@@ -13,6 +13,7 @@
  */
 import { useEffect, useImperativeHandle, useRef, type KeyboardEvent, type Ref } from 'react';
 import { keypadFor } from '@/lib/keypad';
+import { keypadRoom } from '@/lib/keypad-room';
 import type { KeyboardLayoutLike, MathFieldLike, VirtualKeyboardLike } from '@/lib/math-editor-loader';
 import type { AnswerContractHint } from '@/api/types';
 
@@ -86,12 +87,18 @@ export function MathEditor({
     if (value !== '') field.setValue(value);
     const input = () => { onInputRef.current(field.getValue('latex')); };
     const blur = () => { keyboard()?.hide(); };
+    // The keypad covers the bottom of a phone screen: keep the Submit button above it.
+    const kb = keyboard();
+    const room = () => { keypadRoom(field, kb?.boundingRect.height ?? 0); };
     field.addEventListener('input', input);
     field.addEventListener('focusout', blur);
+    kb?.addEventListener('geometrychange', room);
     return () => {
       field.removeEventListener('input', input);
       field.removeEventListener('focusout', blur);
+      kb?.removeEventListener('geometrychange', room);
       keyboard()?.hide();
+      keypadRoom(field, 0);
     };
     // The value is the FIRST value only. A later change of the prop must not reset the field.
     // eslint-disable-next-line react-hooks/exhaustive-deps

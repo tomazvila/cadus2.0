@@ -51,6 +51,11 @@ export interface VirtualKeyboardLike {
   layouts: ReadonlyArray<string | KeyboardLayoutLike>;
   show: (options?: { animate: boolean }) => void;
   hide: (options?: { animate: boolean }) => void;
+  /** The box of the open keypad. Its height is 0 while the keypad is closed. */
+  boundingRect: { height: number };
+  /** `geometrychange` fires when the keypad opens, closes, or changes its size. */
+  addEventListener: (type: 'geometrychange', listener: () => void) => void;
+  removeEventListener: (type: 'geometrychange', listener: () => void) => void;
 }
 
 export interface MathEditorModule {

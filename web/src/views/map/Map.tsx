@@ -333,7 +333,7 @@ export function CurriculumMap({
           )}
         </div>
 
-        {listMode ? <MapList nodes={nodes} query={query} /> : null}
+        {listMode ? <MapList nodes={nodes} query={query} onRead={onRead} /> : null}
 
         {selected && !listMode ? (
           <aside className="map-panel" aria-label="Topic detail">
@@ -366,9 +366,10 @@ export function CurriculumMap({
  * The accessible list view: the same payload as real DOM, grouped by state.
  *
  * Rendered ONLY in list mode. 1.0 kept it mounted and `hidden`, which was 1,090 list items
- * rebuilt on every hover and every pan frame.
+ * rebuilt on every hover and every pan frame. Each name is a button that opens the lesson
+ * text of the topic.
  */
-function MapList({ nodes, query }: { nodes: GraphNode[]; query: string }) {
+function MapList({ nodes, query, onRead }: { nodes: GraphNode[]; query: string; onRead: (id: string) => void }) {
   const searching = query.trim() !== '';
   const total = nodes.filter((n) => matches(n, query)).length;
   return (
@@ -391,7 +392,11 @@ function MapList({ nodes, query }: { nodes: GraphNode[]; query: string }) {
             <ul>
               {rows.map((node) => (
                 <li key={node.id}>
-                  <span><MathName>{node.name ?? node.id}</MathName></span>
+                  {/* The list is the first view on a phone: the name opens the lesson text,
+                      as the detail panel of the graph does. */}
+                  <button type="button" className="map-link" onClick={() => { onRead(node.id); }}>
+                    <span><MathName>{node.name ?? node.id}</MathName></span>
+                  </button>
                   {/* Everything the sighted reader gets from the detail panel. A row of
                       name alone makes the canvas's promise of a screen-readable version
                       false. */}

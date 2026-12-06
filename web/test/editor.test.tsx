@@ -205,6 +205,17 @@ describe('after the module loads', () => {
     expect(mathVirtualKeyboard.visible).toBe(false);
   });
 
+  it('adds room below the page while the keypad is open, and removes it on close', async () => {
+    const { m } = mountField();
+    await flush();
+    const root = document.documentElement;
+    act(() => { editorOf(m).dispatchEvent(new Event('pointerup', { bubbles: true })); });
+    act(() => { mathVirtualKeyboard.resize(174); });
+    expect(root.style.getPropertyValue('--keypad-room')).toBe('174px');
+    act(() => { mathVirtualKeyboard.resize(0); });
+    expect(root.style.getPropertyValue('--keypad-room')).toBe('');
+  });
+
   it('has no axe violation', async () => {
     const { m } = mountField();
     await flush();

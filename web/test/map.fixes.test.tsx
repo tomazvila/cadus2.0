@@ -59,6 +59,17 @@ describe('the map view — the fixes', () => {
     view.unmount();
   });
 
+  it('opens the lesson text from a topic name in the list', async () => {
+    const view = await mountLoaded();
+    await act(async () => { listButton().click(); });
+    fireEvent.change(screen.getByLabelText('Find a topic'), { target: { value: 'dec' } });
+    const name = document.querySelector<HTMLButtonElement>('.map-list-group li button.map-link');
+    expect(name?.textContent).toContain('Decimals');
+    await act(async () => { name?.click(); });
+    expect(view.onRead).toHaveBeenCalledTimes(1);
+    view.unmount();
+  });
+
   it('filters the list by the find field', async () => {
     const view = await mountLoaded();
     await act(async () => { listButton().click(); });

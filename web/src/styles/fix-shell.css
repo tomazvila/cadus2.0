@@ -17,3 +17,29 @@
 
 /* Space before every field label after the first. */
 .auth-input + .auth-label { margin-top: 1rem; }
+
+/* A phone: the four items of the bar stay on one line each. At 390 px "My reports" and
+   "Log out" broke into two lines and the bar grew to 92 px. */
+@media (max-width: 480px) {
+  .topbar-nav { gap: 0.15rem; }
+  .topbar-nav .brand { padding-left: 0.35rem; padding-right: 0.45rem; gap: 0.4rem; }
+  .topbar-nav .topbar-link { padding-left: 0.45rem; padding-right: 0.45rem; white-space: nowrap; }
+  .topbar-nav .logout-btn { padding-left: 0.55rem; padding-right: 0.55rem; white-space: nowrap; }
+}
+/* The narrowest phones (320 px): the Map button keeps its word and drops its glyph. */
+@media (max-width: 360px) {
+  header.topbar { padding-left: max(0.5rem, env(safe-area-inset-left)); padding-right: max(0.5rem, env(safe-area-inset-right)); }
+  .topbar-nav .topbar-glyph { display: none; }
+  .topbar-nav .topbar-link, .topbar-nav .logout-btn { padding-left: 0.35rem; padding-right: 0.35rem; }
+}
+
+/* A finger: the text buttons of the sign-in card get the 44 px target. */
+@media (pointer: coarse) {
+  .auth-card .link-btn { display: inline-flex; align-items: center; min-height: 44px; }
+}
+
+/* A phone on its side: the screen is 340 px tall and a sticky bar takes 67 px of it. The bar
+   scrolls with the page, so a lesson and the keypad get the full height. */
+@media (max-height: 500px) {
+  header.topbar { position: static; }
+}

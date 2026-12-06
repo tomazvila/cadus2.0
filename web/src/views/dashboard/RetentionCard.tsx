@@ -58,7 +58,7 @@ function Row({ row, minSample }: { row: RetentionRow; minSample: number }) {
   return (
     <tr>
       <th scope="row">{delayLabel(row)}</th>
-      <td>
+      <td data-label="Share right">
         {rateText(row.retained_accuracy)}
         {row.sufficient ? null : (
           <span className="muted small">
@@ -66,9 +66,9 @@ function Row({ row, minSample }: { row: RetentionRow; minSample: number }) {
           </span>
         )}
       </td>
-      <td>{p.independent_correct} of {p.independent}</td>
-      <td>{rateText(row.assistance_dependence)}</td>
-      <td className="muted small">{notCounted(row)}</td>
+      <td data-label="Number right">{p.independent_correct} of {p.independent}</td>
+      <td data-label="Share answered with a hint">{rateText(row.assistance_dependence)}</td>
+      <td className="muted small" data-label="Not counted">{notCounted(row)}</td>
     </tr>
   );
 }
@@ -103,6 +103,8 @@ export function RetentionCard({ api, call }: RetentionCardProps) {
   }
 
   const { policy, retention, placement, integrated } = report;
+  // Each cell carries its column name in `data-label`: on a phone the table shows one
+  // block per delay, and `fix-dashboard.css` prints the name before the value.
   return (
     <div className="retention-card">
       <h3>What you still remember after some days</h3>

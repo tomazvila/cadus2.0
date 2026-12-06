@@ -46,8 +46,18 @@ export const mathVirtualKeyboard = {
   visible: false,
   shows: 0,
   hides: 0,
+  /** The box of the open keypad. A test sets the height through `resize`. */
+  boundingRect: { height: 0 },
+  listeners: new Set<() => void>(),
   show() { this.visible = true; this.shows += 1; },
   hide() { this.visible = false; this.hides += 1; },
+  addEventListener(_type: 'geometrychange', listener: () => void) { this.listeners.add(listener); },
+  removeEventListener(_type: 'geometrychange', listener: () => void) { this.listeners.delete(listener); },
+  /** Test affordance: the keypad changed its height and fired `geometrychange`. */
+  resize(height: number) {
+    this.boundingRect = { height };
+    for (const listener of this.listeners) listener();
+  },
 };
 
 /** Install the keypad on `window`, as the real module does at import time. */
@@ -56,5 +66,7 @@ export function installKeyboard(): void {
   mathVirtualKeyboard.visible = false;
   mathVirtualKeyboard.shows = 0;
   mathVirtualKeyboard.hides = 0;
+  mathVirtualKeyboard.boundingRect = { height: 0 };
+  mathVirtualKeyboard.listeners.clear();
   Object.assign(window, { mathVirtualKeyboard });
 }

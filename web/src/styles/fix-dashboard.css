@@ -39,3 +39,27 @@
 .today-set li { overflow-wrap: anywhere; }
 .today-read { margin: 0.6rem 0; display: grid; gap: 0.4rem; justify-items: start; }
 .today-read p { margin: 0; overflow-wrap: anywhere; }
+
+/* A finger: the More fold opens from a 44 px row. */
+@media (pointer: coarse) {
+  details.more-menu summary { min-height: 44px; display: flex; align-items: center; gap: 0.3rem; }
+}
+
+/* A phone: the retention table shows one block per delay. Five columns in 366 px broke each
+   cell into three or four lines. Each value carries its column name from `data-label`. */
+@media (max-width: 480px) {
+  .retention-table thead {
+    position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%);
+  }
+  .retention-table, .retention-table tbody { display: block; }
+  .retention-table tbody tr { display: block; padding: 0.5rem 0; }
+  .retention-table tbody th { display: block; padding: 0 0 0.2rem; font-size: var(--fs-3); }
+  .retention-table tbody td {
+    display: grid; grid-template-columns: minmax(0, 11rem) minmax(0, 1fr); gap: 0.6rem;
+    padding: 0.15rem 0; font-size: var(--fs-2);
+  }
+  .retention-table tbody td::before { content: attr(data-label); color: var(--muted); }
+  /* The note about a small sample stays in the value column, under the value. */
+  .retention-table tbody td > span { grid-column: 2; }
+  .retention-table tbody td { row-gap: 0; }
+}
