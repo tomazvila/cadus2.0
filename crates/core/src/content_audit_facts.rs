@@ -89,7 +89,6 @@ fn run() -> Result<(), String> {
 }
 
 /// Run the command-line fact adapter.
-#[must_use]
 pub fn command() -> ExitCode {
     match run() {
         Ok(()) => ExitCode::SUCCESS,
