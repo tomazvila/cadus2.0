@@ -40,7 +40,8 @@ it('shows a missing step receipt without inventing its verdict and labels blank 
   await click('Submit all my answers');
   expect(document.querySelector('.integrated-verdict-value')?.textContent).toBe('');
   expect(screen.getByText('not answered')).toBeTruthy();
-  expect(screen.getByText('You wrote no note.')).toBeTruthy();
+  expect(screen.queryByText('You wrote no note.')).toBeNull();
+  expect(screen.queryByText('Your reasoning')).toBeNull();
   expect(screen.queryByText(/Method:/)).toBeNull();
 });
 
@@ -72,7 +73,7 @@ it('keeps submission retryable after a service error and omits whitespace-only r
   await click('Submit all my answers');
   expect(screen.getByText('Your answers did not send. Try again.')).toBeTruthy();
   await click('Submit all my answers');
-  expect(screen.getByText('Answers')).toBeTruthy();
+  expect(screen.getByText('Result')).toBeTruthy();
   expect(onUnauthorized).not.toHaveBeenCalled();
   expect(vi.mocked(api.taskIntegratedAnswer).mock.calls[1]?.[1]).not.toHaveProperty('reasoning');
   expect(screen.queryByText('Your answers did not send. Try again.')).toBeNull();

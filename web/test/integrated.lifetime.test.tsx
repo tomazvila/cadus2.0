@@ -27,7 +27,7 @@ it.each([false, true])('ignores an answer settling after unmount (failure=%s)', 
   expect(api.taskIntegratedAnswer).toHaveBeenCalledTimes(1);
   expect(onGraded).not.toHaveBeenCalled();
   expect(onUnauthorized).not.toHaveBeenCalled();
-  expect(screen.queryByText('Answers')).toBeNull();
+  expect(screen.queryByText('Result')).toBeNull();
 });
 
 it.each([false, true])('ignores a hint settling after unmount (failure=%s)', async (failure) => {

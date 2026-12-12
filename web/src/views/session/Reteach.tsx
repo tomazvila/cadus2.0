@@ -69,9 +69,9 @@ export function Reteach({ api, result, onContinue }: ReteachProps) {
     <section className="view-session" aria-busy={state.kind === 'loading'}>
       <div className="task-header">
         <div className="task-meta">
-          <Chip className="chip-lesson">read again</Chip>
+          <Chip className="chip-lesson">Read again</Chip>
           <h1 className="h-screen topic-name">
-            <MathName>{state.kind === 'ready' ? (state.page.name ?? state.page.topic) : 'Read this first'}</MathName>
+            <MathName>{state.kind === 'ready' ? (state.page.name ?? 'Lesson') : 'Read this first'}</MathName>
           </h1>
         </div>
       </div>

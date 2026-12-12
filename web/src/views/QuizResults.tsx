@@ -12,6 +12,7 @@ import { QuizProofGrading } from './session/ProofGrading';
 import { isQuizReceipt, isRework } from '@/api/types';
 import { paperScoreLine, roundPlace } from './roundLabel';
 import type { AnswerResponse, ApiClient, QuizResultResponse, ServedProblem } from '@/api/types';
+import '../styles/fix-read.css';
 
 type Props = { api: ApiClient; taskId: string; onUnauthorized: () => void };
 
@@ -29,7 +30,7 @@ export function QuizResults({ api, taskId, onUnauthorized, resumePractice = fals
     }, { onFail: () => gate.enter('ready') });
   };
   if (practicing) return <QuizPractice api={api} taskId={taskId} onUnauthorized={onUnauthorized} />;
-  if (!result) return <button type="button" className="btn" disabled={phase === 'loading'} onClick={() => load(false)}>Review results</button>;
+  if (!result) return <button type="button" className="btn" disabled={phase === 'loading'} onClick={() => load(false)}>Show my results</button>;
   return <div className="quiz-results">
     <h3>{result.round ? `Your quiz result: ${result.round.n} questions, ${roundPlace(result.round)}` : 'Your quiz result'}</h3>
     {result.exam ? <p className="exam-line"><strong>{result.exam.line}</strong></p> : null}
@@ -38,11 +39,11 @@ export function QuizResults({ api, taskId, onUnauthorized, resumePractice = fals
       : null}
     {result.inconclusive ? <p>Some answers are not marked yet. No progress or points are added until they are.</p>
       : result.round?.kind === 'paper' ? null : <p>{Math.round(result.score * 100)}% of marked answers right · {result.xp} points</p>}
-    {result.answers.map((answer) => <article key={answer.problem_id} className="card">
+    {result.answers.map((answer) => <article key={answer.problem_id} className="quiz-answer">
       <MathBlock>{answer.text}</MathBlock>
       <p>Your answer: {answer.given_answer || '(blank)'}</p>
       {answer.proof_grading ? <QuizProofGrading api={api} field={answer.proof_grading} />
-        : <p>{answer.outcome === 'ungraded' ? `Not marked yet: ${answer.reason ?? 'the check did not finish. Your answer is saved.'}` : answer.correct ? 'Correct' : 'Not quite'}</p>}
+        : <p>{answer.outcome === 'ungraded' ? (answer.reason ? `Not marked: ${answer.reason}` : 'Not marked. Your answer is saved.') : answer.correct ? 'Correct' : 'Not correct'}</p>}
       {answer.outcome !== 'ungraded' && answer.solution_sketch ? <MathBlock>{answer.solution_sketch}</MathBlock> : null}
       <QuestionReport api={api} onApplied={() => load(false)} context={{ task_id: taskId, problem_id: answer.problem_id,
         report_kind: 'attempt', problem_text: answer.text, answer: answer.given_answer, work: '' }} />
@@ -85,8 +86,8 @@ function QuizPractice({ api, taskId, onUnauthorized }: Props) {
   };
   if (finished) return <><p>Practice done. Your quiz result stays the same.</p><ProblemReport report={report} /></>;
   return <div className="quiz-practice">
-    <h3>Practice on your own</h3>
-    <p>No timer. Solve a fresh problem for each skill you missed. No solution is shown first.</p>
+    <h3>Practice the skills you missed</h3>
+    <p>No timer. No solution is shown first.</p>
     {problem ? <div key={problem.problem_id}>
       <MathBlock>{problem.text}</MathBlock>
       <AnswerInput ref={answerRef} choices={problem.choices} contract={problem.answer_contract} disabled={phase === 'loading'} draftKey={problem.problem_id} onSubmit={submit} />
@@ -95,7 +96,7 @@ function QuizPractice({ api, taskId, onUnauthorized }: Props) {
       <TypedSubmit choices={problem.choices} busy={false} disabled={phase === 'loading'} onClick={submit}>Submit</TypedSubmit>
     </div> : <>
       {feedback ? <div><p>{feedback.correct ? 'Correct' : feedback.outcome === 'ungraded' ? 'This answer is not marked yet.' : 'Read the solution, then try a fresh problem.'}</p>{feedback.solution ? <MathBlock>{feedback.solution}</MathBlock> : null}</div> : null}
-      <button type="button" className="btn btn-primary" disabled={phase === 'loading'} onClick={serve}>{feedback ? 'Next fresh problem' : 'Start fresh practice'}</button>
+      <button type="button" className="btn btn-primary" disabled={phase === 'loading'} onClick={serve}>Try a fresh problem</button>
     </>}
     <ProblemReport report={report} />
   </div>;

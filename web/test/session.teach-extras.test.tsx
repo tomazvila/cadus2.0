@@ -33,7 +33,7 @@ describe('the optional parts of a teach page', () => {
     expect(screen.getByText('Numerator')).toBeTruthy();
     const steps = view.container.querySelectorAll('.teach-step');
     expect(follows(steps[steps.length - 1], label)).toBe(true);
-    expect(follows(label, screen.getByRole('button', { name: 'Start practice ▸' }))).toBe(true);
+    expect(follows(label, screen.getByRole('button', { name: 'Start practice' }))).toBe(true);
   });
 
   it('puts the picture above the concept and the limit under the steps', () => {
@@ -43,19 +43,19 @@ describe('the optional parts of a teach page', () => {
     const watch = screen.getByText('Where the method fails');
     const steps = view.container.querySelectorAll('.teach-step');
     expect(follows(steps[1], watch)).toBe(true);
-    expect(follows(watch, screen.getByRole('button', { name: 'Start practice ▸' }))).toBe(true);
+    expect(follows(watch, screen.getByRole('button', { name: 'Start practice' }))).toBe(true);
   });
 
   it('keeps the second example in a closed fold', () => {
     const view = mountTeach(FULL);
     const folds = Array.from(view.container.querySelectorAll('details.teach-depth'));
-    const second = folds.find((fold) => fold.textContent?.includes('A second example: what a result means'))!;
+    const second = folds.find((fold) => fold.textContent?.includes('A second example'))!;
     expect(second.hasAttribute('open')).toBe(false);
   });
 
   it('prints none of the headings for a page without the parts', () => {
     mountTeach(STEPS);
-    for (const label of ['Words used here', 'An everyday picture', 'Where the method fails', 'A second example: what a result means']) {
+    for (const label of ['Words used here', 'An everyday picture', 'Where the method fails', 'A second example']) {
       expect(screen.queryByText(label)).toBeNull();
     }
   });

@@ -15,7 +15,7 @@ export const toasts = () => toastStore.getSnapshot();
 /** The failure armed ONE Retry, and the submit control is live again behind it. */
 export function expectRetryArmed(submitButton: () => HTMLElement): void {
   expect(toasts().length).toBe(1);
-  expect(toasts()[0].label).toBe('Retry');
+  expect(toasts()[0].label).toBe('Try again');
   expect(submitButton().hasAttribute('disabled')).toBe(false);
 }
 
@@ -30,12 +30,12 @@ export function expectRefusalOnly(): void {
 
 /** Press the Retry the last failure armed, and let the retried request settle. */
 export async function pressRetry(): Promise<void> {
-  await act(async () => { fireToastAction(toasts().find((t) => t.label === 'Retry')!.id); });
+  await act(async () => { fireToastAction(toasts().find((t) => t.label === 'Try again')!.id); });
 }
 
 /** Unmount the view, then press the Retry its last failure armed. */
 export async function pressRetryAfterUnmount(unmount: () => void): Promise<void> {
-  const stale = toasts().find((t) => t.label === 'Retry')!;
+  const stale = toasts().find((t) => t.label === 'Try again')!;
   expect(stale).toBeTruthy();
   unmount();
   await act(async () => { fireToastAction(stale.id); });

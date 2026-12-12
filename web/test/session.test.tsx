@@ -37,8 +37,9 @@ describe('the study loop', () => {
     expect(screen.queryByText('Fractions')).toBeNull();
     expect(screen.queryByText('Arithmetic')).toBeNull();
     expect(document.querySelector('.topic-name')!.textContent).toBe('Review');
-    expect(screen.getByText('This is a skill to review so that you keep it.')).toBeTruthy();
-    expect(progressCount()).toBe('1 / 3 · 2 left');
+    // The chip says Review, so no line under the header says it again.
+    expect(document.querySelector('.why-chip')).toBeNull();
+    expect(progressCount()).toBe('Question 1 of 3');
     // An untimed lesson shows no clock.
     expect(document.querySelector('.timer')).toBeNull();
     expect(document.querySelector('.problem-text')!.textContent).toContain('Simplify');
@@ -55,9 +56,9 @@ describe('the study loop', () => {
   it('offers only the way home when the plan is empty', async () => {
     const { onExit } = await mount({ plan: planOf() });
 
-    expect(screen.getByText('Nothing is due right now. Come back later.')).toBeTruthy();
+    expect(screen.getByText('Nothing is due right now.')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Take the starting questions' })).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Back to dashboard' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Back to the dashboard' }));
     expect(onExit).toHaveBeenCalledTimes(1);
   });
 
@@ -84,10 +85,11 @@ describe('the study loop', () => {
       't-review',
       { problem_id: 'p1', answer: '3/4' },
     ]);
-    expect(screen.getByText('Not quite')).toBeTruthy();
-    expect(screen.getByText('sign-error')).toBeTruthy();
+    expect(screen.getByText('Not correct')).toBeTruthy();
+    // An error tag is an internal word, so the panel does not show it.
+    expect(screen.queryByText('sign-error')).toBeNull();
     expect(screen.getByText('Divide both parts by 2.')).toBeTruthy();
-    // The badge follows the final verdict: a red verdict carries no pass-level tier.
+    // The stored quality tier is never a label on the panel.
     expect(screen.queryByText('passable')).toBeNull();
   });
 
@@ -174,12 +176,12 @@ describe('DD-3/P1: the re-solve', () => {
     await submitAnswer('3/4');
 
     // Not terminal: the problem is still on screen, the field is cleared, and Submit is live.
-    expect(screen.getByText('Make it stick')).toBeTruthy();
+    expect(screen.getByText('Solve it again without a hint')).toBeTruthy();
     expect(screen.getByText(REWORK.re_solve)).toBeTruthy();
     expect(screen.getByText('Divide both parts by 2.')).toBeTruthy();
     expect(answerInput().value).toBe('');
     expect(submitButton().hasAttribute('disabled')).toBe(false);
-    expect(screen.queryByRole('button', { name: 'Next problem →' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Next problem' })).toBeNull();
 
     // The SAME submit, and the SAME problem id.
     await submitAnswer('3/4');
@@ -188,7 +190,7 @@ describe('DD-3/P1: the re-solve', () => {
     expect(taskAnswer.mock.calls[1][1].problem_id).toBe('p1');
     expect(taskAnswer.mock.calls[1][1]).not.toHaveProperty('assisted');
     expect(screen.getByText('Correct')).toBeTruthy();
-    expect(screen.queryByText('Make it stick')).toBeNull();
+    expect(screen.queryByText('Solve it again without a hint')).toBeNull();
   });
 
   it('DD-3/P1: the re-solve panel is not terminal and no timer moves it', async () => {
@@ -200,7 +202,7 @@ describe('DD-3/P1: the re-solve', () => {
     await act(async () => { vi.advanceTimersByTime(5000); });
 
     expect(taskAnswer).toHaveBeenCalledTimes(1);
-    expect(screen.getByText('Make it stick')).toBeTruthy();
+    expect(screen.getByText('Solve it again without a hint')).toBeTruthy();
   });
 });
 

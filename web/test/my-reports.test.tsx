@@ -37,10 +37,10 @@ describe('my reports', () => {
       row({ report_id: 'c', status: 'unresolved', outcome: 'needs_review' }),
       row({ report_id: 'd', status: 'failed', outcome: 'failed' }),
     ]);
-    await waitFor(() => expect(screen.getByText('Waiting for the check.')).toBeTruthy());
+    await waitFor(() => expect(screen.getByText('Your report is sent. The result shows here when it is ready.')).toBeTruthy());
     expect(screen.getByText('Checked: your answer was right, the grade changed.')).toBeTruthy();
     expect(screen.getByText('Checked: no decision; the owner reads it.')).toBeTruthy();
-    expect(screen.getByText('The check could not run; try again later.')).toBeTruthy();
+    expect(screen.getByText('The review did not finish. Send the report again later.')).toBeTruthy();
   });
 
   it('names the flag states', async () => {
@@ -59,10 +59,10 @@ describe('my reports', () => {
     await waitFor(() => expect(screen.getByText(/details show after/)).toBeTruthy());
   });
 
-  it('says so when the learner sent no report, and Done leaves', async () => {
+  it('says so when the learner sent no report, and Back leaves', async () => {
     const { onExit } = await show([]);
     await waitFor(() => expect(screen.getByText(MY_REPORTS_EMPTY)).toBeTruthy());
-    fireEvent.click(screen.getByRole('button', { name: 'Done' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
     expect(onExit).toHaveBeenCalled();
   });
 
@@ -70,6 +70,7 @@ describe('my reports', () => {
     expect(reportStatusText('unresolved', 'adjudicator', 2, 3)).not.toMatch(/send the report again/i);
     expect(reportStatusText('unresolved', 'adjudicator', 2, 3)).toMatch(/the owner reads it/);
     expect(reportStatusText('completed', 'completed', 1, 3, 'regraded')).toMatch(/grade changed/);
-    expect(reportListText('running', null)).toBe('The check is running.');
+    expect(reportListText('running', null)).toBe('Your report is sent. The result shows here when it is ready.');
+    expect(reportStatusText('completed', 'completed', 2, 3, 'regraded')).not.toMatch(/2 of 3/);
   });
 });

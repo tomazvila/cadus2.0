@@ -48,7 +48,7 @@ describe('the topbar', () => {
     expect(screen.getByRole('button', { name: 'Cadus' })).toBeTruthy();
     // A Map link before sign-in is a dead end: the graph route needs a session.
     expect(screen.queryByRole('button', { name: 'Map' })).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Log out' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Sign out' })).toBeNull();
     expect(topbar().querySelector('.demo-badge')).toBeNull();
   });
 
@@ -56,15 +56,15 @@ describe('the topbar', () => {
     mount(<Topbar user={USER} demo={false} onHome={vi.fn()} onMap={vi.fn()} onLogout={vi.fn()} />);
     expect(screen.getByText('learner@example.com')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Map' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Log out' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Sign out' })).toBeTruthy();
   });
 
-  it('renders the address in the mono face, truncated, with the full value in the title', () => {
+  it('renders the address in the text face, truncated, with the full value in the title', () => {
     mount(<Topbar user={USER} demo={false} onHome={vi.fn()} onMap={vi.fn()} onLogout={vi.fn()} />);
     const email = topbar().querySelector('.user-email')!;
-    // `.user-email` truncates rather than pushing Log out off a narrow bar, so the whole
+    // `.user-email` truncates rather than pushing Sign out off a narrow bar, so the whole
     // address has to stay reachable somewhere.
-    expect(email.className).toBe('user-email mono');
+    expect(email.className).toBe('user-email');
     expect(email.getAttribute('title')).toBe('learner@example.com');
   });
 
@@ -72,8 +72,8 @@ describe('the topbar', () => {
     mount(<Topbar user={null} demo onHome={vi.fn()} onMap={vi.fn()} onLogout={vi.fn()} />);
     expect(topbar().querySelector('.demo-badge')?.textContent).toBe('DEMO');
     expect(screen.getByRole('button', { name: 'Map' })).toBeTruthy();
-    // Demo has no session, so a Log out button would report a failure it invented.
-    expect(screen.queryByRole('button', { name: 'Log out' })).toBeNull();
+    // Demo has no session, so a Sign out button would report a failure it invented.
+    expect(screen.queryByRole('button', { name: 'Sign out' })).toBeNull();
   });
 
   it('calls back on the brand, the map, and the sign-out', () => {
@@ -84,7 +84,7 @@ describe('the topbar', () => {
 
     act(() => { screen.getByRole('button', { name: 'Cadus' }).click(); });
     act(() => { screen.getByRole('button', { name: 'Map' }).click(); });
-    act(() => { screen.getByRole('button', { name: 'Log out' }).click(); });
+    act(() => { screen.getByRole('button', { name: 'Sign out' }).click(); });
 
     expect(onHome).toHaveBeenCalledTimes(1);
     expect(onMap).toHaveBeenCalledTimes(1);
@@ -104,7 +104,8 @@ describe('the app shell', () => {
   it('mounts the bar, the view, and the toast host together', () => {
     mount(<App user={USER} />);
     expect(topbar().querySelector('.brand')).not.toBeNull();
-    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Cadus');
+    // A caller with no routed child gets an empty view, not a card of text.
+    expect(document.getElementById('view')!.textContent).toBe('');
     // The host is mounted for the life of the app, so a toast raised after a view leaves
     // still lands. It is empty here, and that is the point: the region predates its content.
     expect(document.getElementById('toasts')!.getAttribute('aria-live')).toBe('polite');
@@ -133,9 +134,9 @@ describe('the app shell', () => {
     expect(() => {
       act(() => { screen.getByRole('button', { name: 'Cadus' }).click(); });
       act(() => { screen.getByRole('button', { name: 'Map' }).click(); });
-      act(() => { screen.getByRole('button', { name: 'Log out' }).click(); });
+      act(() => { screen.getByRole('button', { name: 'Sign out' }).click(); });
     }).not.toThrow();
-    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Cadus');
+    expect(screen.getByRole('button', { name: 'Cadus' })).toBeTruthy();
   });
 
   it('builds a fresh boundary on Try again, so the screen renders once more', () => {

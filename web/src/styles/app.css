@@ -7,12 +7,13 @@
  * rule.
  *
  * The aesthetic, from spec section 4.2: technical, precise, calm, high-signal. Hairline
- * dividers over heavy frames. Monospace for the technical. No gamified motion.
+ * dividers over heavy frames. No gamified motion.
  *
- * Four rules are load-bearing and are asserted by tests, not left to review:
+ * Tests assert four rules:
  *   * every focus ring is `2px solid var(--accent)` with `outline-offset: 2px`;
  *   * every button is at least 44px tall;
- *   * every technical readout is monospace with tabular figures;
+ *   * every count and stat value has tabular figures, and only `.timer` and `.mono` use
+ *     the mono face;
  *   * `prefers-reduced-motion: reduce` strips every animation and transition.
  */
 
@@ -90,7 +91,7 @@ p { margin: 0.4rem 0; }
   max-width: min(44vw, 240px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
 .logout-btn { min-height: 40px; padding: 0.35rem 0.7rem; font-size: var(--fs-2); }
-/* The quiet Map affordance: mono, hairline, no frame until it is hovered. */
+/* The text links of the bar: no frame until one is hovered. */
 .topbar-link {
   background: none; border: 0; cursor: pointer;
   font: inherit; font-size: var(--fs-2);
@@ -112,7 +113,7 @@ p { margin: 0.4rem 0; }
 .card p.muted.small { margin: 0.4rem 0; }
 .card {
   background: var(--surface); border: 1px solid var(--border);
-  border-radius: var(--radius); box-shadow: var(--shadow);
+  border-radius: var(--radius);
   padding: 1.2rem; margin-bottom: 1rem;
 }
 
@@ -145,7 +146,6 @@ p { margin: 0.4rem 0; }
 .chip {
   display: inline-flex; align-items: center; font-size: var(--fs-1); font-weight: 650;
   padding: 0.15rem 0.55rem; border-radius: 999px; background: var(--surface-2); color: var(--muted);
-  text-transform: capitalize; letter-spacing: 0.01em;
 }
 .chip-accent { background: var(--accent-weak); color: var(--accent); }
 .chip-good { background: var(--good-weak); color: var(--good); }
@@ -155,18 +155,15 @@ p { margin: 0.4rem 0; }
 .stat-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--space-3); margin-top: var(--space-3); }
 /* D-F6: the three mastery numbers sit under the headline grid, quieter than it. */
 .mastery-grid { margin-top: 0.6rem; border-top: 1px solid var(--border); padding-top: 0.6rem; }
-.stat {
-  background: var(--surface-2); border-radius: 10px; padding: 0.7rem 0.6rem; text-align: center;
-}
+.stat { padding: 0.7rem 0.6rem; text-align: center; }
 .stat-value { font-size: var(--fs-5); font-weight: 700; }
 .stat-label { font-size: var(--fs-2); color: var(--muted); }
 .stat.accent .stat-value { color: var(--accent); }
-.stat.warn .stat-value { color: var(--warn); }
 
 .ring { position: relative; flex: 0 0 auto; display: grid; place-items: center; }
 .ring svg { display: block; }
 .ring-bg { stroke: var(--ring-bg); }
-.ring-fg { stroke: var(--accent); transition: stroke-dashoffset 0.6s ease; }
+.ring-fg { stroke: var(--accent); }
 .ring-label { position: absolute; text-align: center; }
 /* `.ring-label strong` gives the number its size and its own line. A `<span>` here loses
    both, and the ring reads as one run of small text. The element type is load-bearing. */
@@ -192,22 +189,22 @@ p { margin: 0.4rem 0; }
   display: flex; align-items: center; gap: 0.6rem; background: var(--surface);
   border: 1px solid var(--border);
   border-radius: 10px; padding: 0.7rem 0.9rem; box-shadow: var(--shadow);
-  animation: rise 0.18s ease;
+  animation: rise 0.25s ease-out;
 }
-/* The semantic signal is a status dot, not a thick side stripe: same color meaning,
-   none of the one-sided-accent tell. Color alone carries no meaning here — the close
-   and action controls remain. */
-.toast::before {
-  content: ""; flex: 0 0 auto; width: 8px; height: 8px; border-radius: 999px;
-  background: var(--bad);
-}
-.toast-info::before { background: var(--accent); }
-.toast-success::before { background: var(--good); }
 /* An error toast sits under the sticky topbar, where the eye already is. The container
    moves only while an error is in it. */
 .toasts:has(.toast-error) { top: 60px; bottom: auto; }
-.toast-error .toast-msg::before { content: "\2715\00a0"; color: var(--bad); font-weight: 700; }
-.toast-success .toast-msg::before { content: "\2713\00a0"; color: var(--good); font-weight: 700; }
+/* The cross and the tick are the one mark of an error and of a success. The second
+   `content` line gives the mark an empty text alternative, so a screen reader reads the
+   message only. A browser that does not know that syntax keeps the first line. */
+.toast-error .toast-msg::before {
+  content: "\2715\00a0"; content: "\2715\00a0" / "";
+  color: var(--bad); font-weight: 700;
+}
+.toast-success .toast-msg::before {
+  content: "\2713\00a0"; content: "\2713\00a0" / "";
+  color: var(--good); font-weight: 700;
+}
 .toast-msg { flex: 1; font-size: var(--fs-2); }
 .toast-action { background: none; border: 0; color: var(--accent); font: inherit; font-weight: 650; cursor: pointer; padding: 0.2rem 0.4rem; }
 .toast-close { background: none; border: 0; color: var(--muted); font-size: var(--fs-4); line-height: 1; cursor: pointer; padding: 0 0.2rem; }
@@ -242,13 +239,6 @@ p { margin: 0.4rem 0; }
 .auth-brand { display: inline-flex; align-items: center; gap: 0.55rem; }
 .auth-brand .brand-mark { width: 1.7rem; height: 1.7rem; }
 .brand-lg { font-size: var(--fs-5); font-weight: 700; }
-.auth-tagline { margin: 0.1rem 0 0.4rem; font-size: var(--fs-2); }
-/* The mode line is the one instrument readout on this card: mono, accent, upper case. It
-   tells the learner which of the seven screens they are on without a heading. */
-.auth-mode {
-  font-family: var(--mono); font-size: var(--fs-2); text-transform: uppercase;
-  letter-spacing: 0.08em; color: var(--accent); margin: 0 0 0.3rem;
-}
 .auth-label { font-size: var(--fs-2); font-weight: 600; color: var(--muted); margin-top: 0.15rem; }
 .auth-input {
   width: 100%; font: inherit; color: var(--text);
@@ -270,7 +260,7 @@ p { margin: 0.4rem 0; }
   color: var(--bad); font-size: var(--fs-3); font-weight: 650; padding: 0.5rem 0.7rem;
   background: var(--bad-weak); border: 1px solid var(--bad); border-radius: 8px;
 }
-.field-error::before { content: "\2715\00a0"; }
+.field-error::before { content: "\2715\00a0"; content: "\2715\00a0" / ""; }
 .auth-input[aria-invalid="true"] { border-color: var(--bad); box-shadow: 0 0 0 3px var(--bad-weak); }
 .link-btn {
   background: none; border: 0; padding: 0; font: inherit; cursor: pointer;
@@ -285,12 +275,15 @@ p { margin: 0.4rem 0; }
 .auth-divider::before, .auth-divider::after { content: ""; flex: 1; height: 1px; background: var(--border); }
 .oauth-btn { width: 100%; margin-top: 0.4rem; }
 
-/* ---- technical readouts ---- */
-/* Timers, counts, XP and every stat value read as instrument output: monospace with aligned
-   figures. A proportional font makes a 1 Hz counter jitter its own width. */
-.timer, .progress-count, .remaining, .stat-value, .ring-label strong, .mono {
-  font-family: var(--mono);
+/* ---- figures ---- */
+/* Timers, counts and stat values have digits of one width, so a number that changes in
+   place does not change the width of its line. The mono face is for the 1 Hz timer and for
+   the `.mono` class only (typed answers and the operator screens). */
+.timer, .progress-count, .stat-value, .ring-label strong, .mono {
   font-variant-numeric: tabular-nums;
+}
+.timer, .mono {
+  font-family: var(--mono);
   letter-spacing: -0.01em;
 }
 
@@ -381,7 +374,6 @@ p { margin: 0.4rem 0; }
 .caught-up { font-size: var(--fs-3); margin: 0; text-align: center; }
 .onboard-card { text-align: center; }
 .onboard-card .btn-hero { margin: 1rem 0 0.4rem; }
-.onboard-foot { margin-top: 0.4rem; }
 
 /* The quiet secondaries (W-C5). A native `<details>` keeps the keyboard behavior and the
    screen-reader semantics, and it needs no ARIA. The custom marker replaces the platform
@@ -391,14 +383,11 @@ p { margin: 0.4rem 0; }
   cursor: pointer; color: var(--muted); font-size: var(--fs-2); list-style: none; padding: 0.3rem 0;
 }
 .more-menu summary::-webkit-details-marker { display: none; }
-.more-menu summary::before { content: '⌄ '; }
-.more-menu[open] summary::before { content: '⌃ '; }
 .more-menu summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .exam-set { flex: 1 1 14rem; }
 .exam-set .btn { width: 100%; }
 .exam-set .auth-label { margin: 0.25rem 0 0; }
 .more-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.6rem; }
-.more-caption { margin: 0.6rem 0 0; }
 .demo-hint { text-align: center; margin-top: 1rem; }
 
 /* f19-retention: the delayed-probe card of the quiet disclosure (D-F11). The table
@@ -429,16 +418,14 @@ p { margin: 0.4rem 0; }
    The Submit row needs air above and below it: it follows the answer fields and precedes
    the report affordance, and two controls touching edge to edge read as one broken row. */
 .problem-card .actions { margin-top: 0.6rem; margin-bottom: 1rem; }
-/* The report affordance is QUIET while closed — a ghost control, no nested card — and
-   only becomes a panel once it is open. A full card frame around an idle ghost button
-   read as a stray empty box between Submit and the rest of the card. */
+/* The report control has no frame of its own: it is in a card already. Closed, it is one
+   quiet button. Open, one rule above the form separates it from the answer row. */
 .problem-report {
-  border: 0; background: transparent; padding: 0.1rem 0.2rem;
+  border: 0; border-radius: 0; background: transparent; padding: 0.1rem 0.2rem;
   box-shadow: none; margin-bottom: 0;
 }
 .problem-report:has([aria-expanded="true"]) {
-  border: 1px solid var(--border); background: var(--surface);
-  padding: 1.2rem; box-shadow: var(--shadow); margin-bottom: 1rem;
+  border-top: 1px solid var(--border); padding-top: 0.8rem; margin-bottom: 1rem;
 }
 /* A small gap between the worked example and the way on (the teach card). */
 .teach-card > .btn { margin-top: 0.3rem; }
@@ -467,9 +454,11 @@ p { margin: 0.4rem 0; }
 }
 .chip-lesson, .chip-review, .chip-drill { background: var(--accent-weak); color: var(--accent); }
 .chip-quiz, .chip-multi-step { background: var(--surface-2); }
-.chip-quality { background: var(--surface-2); }
 .chip-xp { background: var(--good-weak); color: var(--good); }
-.chip-tag { background: var(--bad-weak); color: var(--bad); font-family: var(--mono); }
+/* The light theme: accent text on the accent tint is under 4.5:1 on the page background. */
+@media (prefers-color-scheme: light) {
+  .chip-accent, .chip-lesson, .chip-review, .chip-drill { background: var(--surface); }
+}
 
 .problem-card { padding: 1.3rem 1.2rem; }
 .actions { display: flex; gap: 0.5rem; flex-wrap: wrap; }
@@ -487,13 +476,18 @@ p { margin: 0.4rem 0; }
 
 /* The verdict. `--good` and `--bad` fill the wash; the tick, the cross and the title carry
    the meaning, so the panel reads the same with no color at all. */
-.feedback { margin-top: 1rem; padding: 1rem; border-radius: 12px; border: 1px solid var(--border); }
-.feedback-correct { background: var(--good-weak); border-color: var(--good); }
-.feedback-incorrect { background: var(--bad-weak); border-color: var(--bad); }
+.feedback { margin-top: 1rem; padding: 1rem; border-radius: 12px; }
+.feedback-correct { background: var(--good-weak); border: 1px solid var(--good); }
+.feedback-incorrect { background: var(--bad-weak); border: 1px solid var(--bad); }
+/* `--muted` text is under 4.5:1 on the green and the red wash, so the quiet text and the
+   quiet button of these two panels use `--text`. */
+.feedback-correct .muted, .feedback-incorrect .muted,
+.feedback-correct .solution-label, .feedback-incorrect .solution-label,
+.feedback-correct .btn-ghost, .feedback-incorrect .btn-ghost { color: var(--text); }
 .feedback-rework { background: var(--surface-2); }
 /* D-F2: an ungraded attempt is not a miss, so the panel carries no red. */
-.feedback-ungraded { background: var(--surface-2); border-color: var(--border); }
-.feedback-pending { background: var(--surface-2); border-color: var(--border); }
+.feedback-ungraded { background: var(--surface-2); }
+.feedback-pending { background: var(--surface-2); }
 .feedback-pending .btn[aria-busy="true"] { opacity: 0.6; cursor: progress; }
 .feedback-head { display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.5rem; flex-wrap: wrap; }
 .feedback-mark { display: inline-flex; }
@@ -504,7 +498,6 @@ p { margin: 0.4rem 0; }
 .feedback-title { font-weight: 700; font-size: var(--fs-3); }
 .feedback-text { margin: 0.3rem 0 0.6rem; }
 .feedback .actions { margin-top: 0.8rem; }
-.error-tags { display: flex; flex-wrap: wrap; gap: 0.3rem; margin-bottom: 0.4rem; }
 .re-solve { font-size: var(--fs-2); }
 .solution { margin-top: 0.6rem; padding-top: 0.6rem; border-top: 1px dashed var(--border); }
 .solution-label {
@@ -549,20 +542,10 @@ p { margin: 0.4rem 0; }
 .summary-card { text-align: center; }
 .summary-card .stat-grid { margin: 1rem 0; }
 
-/* The lesson's worked example: taught before it is practised. */
-.teach-badge {
-  font-size: var(--fs-1); text-transform: uppercase; letter-spacing: 0.05em;
-  color: var(--accent); border: 1px solid var(--accent); border-radius: 999px;
-  padding: 0.15rem 0.6rem;
-}
-/* `.teach-card` carries no frame of its own: the WORKED EXAMPLE badge above it is the
-   signal that this is taught material — a colored side stripe was the slop tell the
-   detector names first. */
+/* The lesson's worked example: taught before it is practised. `.teach-card` has no frame
+   of its own, and the labels in the card name each part. */
 .teach-concept { font-size: var(--fs-3); margin-bottom: 1rem; }
-.teach-example {
-  background: var(--surface-2); border-radius: 10px; padding: 0.9rem 1.1rem;
-  margin-bottom: 1.1rem;
-}
+.teach-example { margin-bottom: 1.1rem; }
 .teach-label {
   font-size: var(--fs-2); letter-spacing: 0.02em;
   color: var(--muted); margin: 0.2rem 0 0.3rem;
@@ -588,7 +571,6 @@ p { margin: 0.4rem 0; }
   display: flex; align-items: center; justify-content: space-between; gap: 0.6rem;
   margin-top: 0.8rem; font-size: var(--fs-2);
 }
-.remaining { font-weight: 650; color: var(--accent); }
 .quiz-recorded { font-size: var(--fs-3); margin-bottom: 0.3rem; }
 
 /* ---- the placement diagnostic (S10) ---- */
@@ -608,7 +590,7 @@ p { margin: 0.4rem 0; }
   height: 6px; background: var(--surface-2); border-radius: 999px;
   overflow: hidden; margin-bottom: 1rem;
 }
-.progress-fill { height: 100%; background: var(--accent); transform-origin: left center; transition: transform 0.3s ease; }
+.progress-fill { height: 100%; background: var(--accent); transform-origin: left center; transition: transform 0.3s ease-out; }
 /* A tick or a cross beside one word, on one line. There is no body to this panel, because
    placement reveals no solution (DIAG-nosol). */
 .view-diagnostic .feedback { display: flex; align-items: center; gap: 0.5rem; }
@@ -622,7 +604,6 @@ p { margin: 0.4rem 0; }
    one column is a smear (spec section 4.2). */
 .view:has(.view-map) { max-width: 1180px; }
 .map-head { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; }
-.map-readout { color: var(--muted); font-size: var(--fs-2); }
 .map-controls {
   display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; margin: 0.8rem 0;
 }
@@ -665,15 +646,11 @@ p { margin: 0.4rem 0; }
   box-shadow: var(--shadow);
 }
 .map-panel h2 { font-size: var(--fs-4); }
-.map-panel-id { color: var(--muted); font-size: var(--fs-1); }
 .map-panel-state { display: flex; align-items: center; gap: 0.4rem; }
 /* The screen-readable equivalent of the canvas. It replaces the canvas rather than sitting
    under it: a permanently-mounted list is 1,090 rows rebuilt on every render. */
 .map-list { display: flex; flex-direction: column; gap: 0.5rem; }
-.map-list-group {
-  background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
-  padding: 0.6rem 0.9rem;
-}
+.map-list-group { border-top: 1px solid var(--border); padding: 0.3rem 0; }
 .map-list-group summary {
   display: flex; align-items: center; gap: 0.5rem; cursor: pointer; min-height: 44px;
 }
@@ -820,7 +797,7 @@ p { margin: 0.4rem 0; }
   h2 { font-size: var(--fs-5); }
 
   .topbar { gap: 0.4rem; padding-top: 0.6rem; padding-bottom: 0.6rem; }
-  /* The address gives way: beside the brand, Map and Log out it truncated to two letters
+  /* The address gives way: beside the brand, Map and Sign out it truncated to two letters
      and an ellipsis. The dashboard names the account in full. */
   .user-email { display: none; }
 
@@ -872,26 +849,27 @@ p { margin: 0.4rem 0; }
   .map-canvas { height: 70vh; height: 70dvh; min-height: 260px; }
 }
 
-/* ---- the engraved backdrop (the caduceus) ----
+/* ---- the backdrop ----
    ONE static raster, /eye-background.jpeg (owner request, note 116 b): the page background
-   is the eye image, `center / cover fixed`, under a dark overlay so the text keeps its
+   is the eye image, `center / cover`, under a dark overlay so the text keeps its
    contrast on both themes (the overlay is `color-mix` of the theme's own `--bg`, not a
    literal — TOKENS-hex stays true). No inline SVG, no animation, no blur: one image decode
-   on one compositor layer and not a single per-frame repaint anywhere. The reduced-motion
-   rule below has nothing left to strip. */
+   on one compositor layer and not a single per-frame repaint anywhere. The element is
+   `position: fixed`, so the image does not move with the page; `background-attachment:
+   fixed` is not needed, and iOS Safari repaints and sizes the image wrong with it. */
 .backdrop {
   position: fixed; inset: 0; z-index: -1;
   pointer-events: none;
   background:
     linear-gradient(color-mix(in srgb, var(--bg) 94%, transparent),
                     color-mix(in srgb, var(--bg) 94%, transparent)),
-    url("/eye-background.jpeg") center / cover fixed no-repeat;
+    url("/eye-background.jpeg") center / cover no-repeat;
 }
 
 /* ---- the reading scrim ----
    Muted prose that sits DIRECTLY on the dithered texture is illegible: the halftone
    grain is noise at exactly the size of small text. The content column therefore gets
-   a wash of its own background — 92% --bg, so the emblem still glows through the
+   a wash of its own background — 92% --bg, so the image still shows through the
    column's edges while every sentence inside reads against near-solid color. Wide
    screens keep wide gutters of bare texture; a phone is column, so the wash covers it. */
 .view {
@@ -903,8 +881,7 @@ p { margin: 0.4rem 0; }
 }
 
 /* Strip every animation and transition when the reader asks for less motion (spec section
-   4.5). It sits at the end so it wins over every rule above it — the backdrop's three
-   animations included, which freeze into a still engraving. */
+   4.5). It sits at the end so it wins over every rule above it. */
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -960,10 +937,8 @@ p { margin: 0.4rem 0; }
 .pv-frac .pv-den { padding: 0 0.2em; }
 .pv-mixed { display: inline-flex; align-items: center; }
 .pv-radicand { border-top: 1px solid currentColor; padding: 0 0.1em; }
-.feedback-notation { font-weight: 600; margin: 0.5rem 0; padding: 0.5rem 0.7rem; border: 1px solid var(--border); border-radius: 8px; background: var(--accent-weak); }
+.feedback-notation { font-weight: 600; margin: 0.5rem 0; }
 
-.equivalence-steps { margin: 0.5rem 0; padding-left: 1.25rem; color: var(--muted, inherit); }
-.equivalence-steps li { margin: 0.2rem 0; }
 
 /* ---- "How to type answers" ---- */
 .notation-panel {
@@ -1001,11 +976,12 @@ p { margin: 0.4rem 0; }
 /* ---- every folded section shows the same open/closed mark ----
    A flex summary drops the native triangle, so the mark comes back here: a stranger can
    tell "Show the worked example" is a fold and not a label. */
-.worked-fold summary::before, .sym-more summary::before,
+.worked-fold summary::before, .sym-more summary::before, .more-menu > summary::before,
 .progress-more summary::before, .picker-all summary::before, .map-list-group summary::before {
   content: '▸'; display: inline-block; width: 1.1em; flex: 0 0 auto; color: var(--muted);
 }
 .worked-fold[open] > summary::before, .sym-more[open] > summary::before,
+.more-menu[open] > summary::before,
 .progress-more[open] > summary::before, .picker-all[open] > summary::before, .map-list-group[open] > summary::before { content: '▾'; }
 .worked-fold summary::-webkit-details-marker, .sym-more summary::-webkit-details-marker,
 .progress-more summary::-webkit-details-marker, .picker-all summary::-webkit-details-marker { display: none; }

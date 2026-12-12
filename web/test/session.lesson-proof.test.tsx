@@ -54,7 +54,7 @@ async function mountProof(api: Partial<ApiClient>, served: ServedProblem = proof
     plan: planOf(LESSON, REVIEW),
     api: stubApi({ taskTeach: async () => TEACHING, taskServe: async () => served, ...api }),
   });
-  await press("Start practice ▸");
+  await press("Start practice");
   return view;
 }
 
@@ -91,17 +91,17 @@ describe('a lesson proof', () => {
     expect(document.querySelector('.proof-first-unmet q')!.textContent).toBe('so n squared is even');
     expect(textarea().value).toBe(DRAFT);
     expect(screen.queryByText(SOLUTION)).toBeNull();
-    expect(screen.queryByText('Continue →')).toBeNull();
+    expect(screen.queryByText('Continue')).toBeNull();
 
     // The revision goes to the same problem.
     landed = job({ id: 'job-2', status: 'pass' });
-    await write(`${DRAFT} Since n = 2k, n^2 = 2(2k^2).`, /Revise and send again/);
+    await write(`${DRAFT} Since n = 2k, n^2 = 2(2k^2).`, /Send my revised proof/);
     expect(taskAnswer.mock.calls[1]![1].problem_id).toBe('p1');
     await waitFor(() => expect(screen.getByText('Proof accepted')).toBeTruthy());
     expect(screen.getByText(SOLUTION)).toBeTruthy();
 
     // Continue closes the point with its XP, then the loop moves to the next task.
-    await press('Continue →');
+    await press('Continue');
     expect(taskProofContinue).toHaveBeenCalledWith('t-lesson');
     expect(screen.getByText(LESSON_PROOF_TEXT.closed)).toBeTruthy();
     expect(screen.getByText('+12 points')).toBeTruthy();
@@ -115,7 +115,7 @@ describe('a lesson proof', () => {
       plan: planOf(LESSON, REVIEW),
       api: stubApi({ taskTeach: async () => TEACHING, taskServe, getProofGrading }),
     });
-    await press("Start practice ▸");
+    await press("Start practice");
     expect(screen.getByText(LESSON_PROOF_TEXT.grading)).toBeTruthy();
     expect(screen.queryByText('Come back to this later')).toBeNull();
     await act(async () => { vi.advanceTimersByTime(PROOF_LEAVE_AFTER_MS); });
@@ -174,7 +174,7 @@ describe('a lesson proof the grader could not grade', () => {
       plan: planOf(LESSON, REVIEW),
       api: stubApi({ taskTeach: async () => TEACHING, taskServe, proofSeen, proofDispute }),
     });
-    await press("Start practice ▸");
+    await press("Start practice");
     await waitFor(() => expect(screen.getByText(LESSON_PROOF_TEXT.unavailable)).toBeTruthy());
     expect(textarea().value).toBe(DRAFT);
     expect(screen.getByRole('button', { name: 'Send again' })).toBeTruthy();

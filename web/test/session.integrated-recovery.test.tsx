@@ -16,7 +16,7 @@ it('retries a failed integrated serve while the same task is waiting', async () 
   taskIntegrated.mockRejectedValueOnce(new Error('temporarily unavailable'));
   const api = stubApi({ taskIntegrated });
   await mount({ api, plan: planOf(MULTI) });
-  expect(toasts()[0].label).toBe('Retry');
+  expect(toasts()[0].label).toBe('Try again');
   await pressRetry();
   expect(taskIntegrated).toHaveBeenCalledTimes(2);
   expect(screen.getByText(PROBLEM.title)).toBeTruthy();
@@ -55,14 +55,16 @@ it('keeps expired integrated submissions on the demo screen', async () => {
 });
 
 it.each([
-  [{ id: 'fraction-id', name: null, module: '' }, 'fraction-id'],
-  [null, 'this topic'],
-] as const)('labels unavailable instruction using the available topic identity', async (topic, label) => {
+  [{ id: 'fraction-id', name: null, module: '' }],
+  [null],
+] as const)('shows no topic id on the card of a lesson that is not ready', async (topic) => {
   await mount({
     plan: planOf({ ...LESSON, topic }),
     api: stubApi({ taskTeach: async () => { throw new ApiError(409, 'no_instruction', 'Unavailable'); } }),
   });
-  expect(screen.getByText(new RegExp(`The worked example for ${label} is not ready yet`))).toBeTruthy();
+  expect(screen.getByText('Practice starts after the lesson is ready.')).toBeTruthy();
+  expect(screen.queryByText(/fraction-id/)).toBeNull();
+  expect(screen.queryByText(/The worked example for/)).toBeNull();
 });
 
 it('skips unavailable instruction once under two clicks in the same tick', async () => {

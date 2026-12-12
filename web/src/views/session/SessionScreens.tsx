@@ -38,7 +38,7 @@ export function SessionSummary({ summary, homeRef, onExit }: SummaryProps) {
           <p className="muted">Your work is saved. The summary did not load.</p>
         )}
         <button ref={homeRef} type="button" className="btn btn-primary" onClick={onExit}>
-          Back to dashboard
+          Back to the dashboard
         </button>
       </div>
     </section>
@@ -47,15 +47,17 @@ export function SessionSummary({ summary, homeRef, onExit }: SummaryProps) {
 
 /** The one line an empty plan says, and it says which empty it is. */
 export function emptyPlanMessage(plan: SessionPlanResponse, allDone: boolean): string {
-  if (plan.course_complete) return 'Course complete. Join your next course to keep going.';
+  if (plan.course_complete) return 'Course complete. Start your next course from the dashboard.';
   // D-F5: the plan is empty because the content is not ready, and not because the
   // learner is done. The count says so rather than leaving a silent gap.
   if (!plan.tasks.length && plan.blocked.length) {
-    return `${num(plan.blocked.length)} topic(s) wait on lessons that are not ready yet.`;
+    return plan.blocked.length === 1
+      ? '1 topic waits on a lesson that is not ready yet.'
+      : `${num(plan.blocked.length)} topics wait on lessons that are not ready yet.`;
   }
   if (plan.frontier_wait) return frontierWaitText(plan.frontier_wait, undefined, plan.timezone);
-  if (allDone) return 'Everything planned for today is done. Nice work.';
-  return 'Nothing is due right now. Come back later.';
+  if (allDone) return 'Everything planned for today is done.';
+  return 'Nothing is due right now.';
 }
 
 export interface EmptyPlanProps {
@@ -70,7 +72,7 @@ export function EmptyPlan({ message, onExit }: EmptyPlanProps) {
       <div className="empty">
         <p><MathName>{message}</MathName></p>
         <button type="button" className="btn btn-primary" onClick={onExit}>
-          Back to dashboard
+          Back to the dashboard
         </button>
       </div>
     </section>
@@ -91,12 +93,13 @@ export interface NoInstructionProps {
  * the older build served here. There is one way on: the next task.
  */
 export function NoInstruction({ task, onSkip, onExit }: NoInstructionProps) {
-  const topic = task.topic;
+  // The card names the lesson by its name only: a topic without a name shows no id.
+  const name = task.topic?.name;
   return (
     <div className="card no-instruction-card">
       <h2>{NO_INSTRUCTION_MESSAGE}</h2>
       <p className="muted">
-        <MathName>{`The worked example for ${topic?.name || topic?.id || 'this topic'} is not ready yet. `}</MathName>
+        {name ? <MathName>{`Lesson: ${name}. `}</MathName> : null}
         Practice starts after the lesson is ready.
       </p>
       <div className="actions">
@@ -104,7 +107,7 @@ export function NoInstruction({ task, onSkip, onExit }: NoInstructionProps) {
           Skip this lesson for now
         </button>
         <button type="button" className="btn btn-ghost" onClick={onExit}>
-          Exit
+          Save &amp; exit
         </button>
       </div>
     </div>
@@ -136,8 +139,7 @@ export function reviewTopic(task: PlanTask): string | null {
  * no total shows the block's count, or none, and never a bare question number.
  */
 function countOf(position: number, total: number): string {
-  const left = Math.max(0, num(total) - num(position));
-  return `${num(position)} / ${num(total)} · ${left === 0 ? 'last one' : `${num(left)} left`}`;
+  return `Question ${num(position)} of ${num(total)}`;
 }
 
 function progressOf(task: PlanTask, problem: ServedProblem): string {
@@ -146,7 +148,7 @@ function progressOf(task: PlanTask, problem: ServedProblem): string {
     return countOf(problem.mixed_review.position, problem.mixed_review.total);
   }
   if (problem.total != null) return countOf(problem.index, problem.total);
-  return task.task_type === 'review' ? 'Review' : `Question ${num(problem.index)}`;
+  return task.task_type === 'review' ? '' : `Question ${num(problem.index)}`;
 }
 
 export interface StudyHeaderProps {
@@ -184,7 +186,6 @@ export function StudyHeader({
         {onExit && !hideExit ? (
           <span className="exit-group">
             <button type="button" className="btn btn-ghost" onClick={onExit}>Save &amp; exit</button>
-            <span className="exit-note">Your work is saved.</span>
           </span>
         ) : null}
       </div>
@@ -204,7 +205,7 @@ export function ProblemHeader({ task, problem, elapsed, countdown, onExit, hideE
   const topic = task.task_type === 'review' ? null : task.topic;
   const title = task.task_type === 'review'
     ? (problem.mixed_review ? 'Mixed review' : 'Review')
-    : topic?.name || topic?.id || 'Practice';
+    : topic?.name || 'Practice';
   // The plan keeps `why` verbatim, the selector re-parses it; the learner reads the mapped text.
   return (
     <StudyHeader

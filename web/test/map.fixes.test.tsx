@@ -9,13 +9,13 @@ import { resetCytoscapeLoader } from '@/views/map/cytoscape-loader';
 import { canvas, last, listButton, mount, mountLoaded, okImport } from './helpers/map';
 
 describe('the map view — the fixes', () => {
-  it('opens on the learner\'s own unit, and Show all fits the whole map', async () => {
+  it('opens on the learner\'s own unit, and Fit to screen fits the whole map', async () => {
     const view = await mountLoaded();
     const cy = last();
     expect(cy.selected).toEqual(['.st-frontier, .st-learning']);
     expect(cy.focuses).toBe(1);
     expect(cy.fits).toBe(0);
-    await act(async () => { screen.getByRole('button', { name: 'Show all' }).click(); });
+    await act(async () => { screen.getByRole('button', { name: 'Fit to screen' }).click(); });
     expect(cy.fits).toBe(1);
     view.unmount();
   });

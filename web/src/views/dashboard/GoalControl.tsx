@@ -60,7 +60,6 @@ export function GoalControl({ api, call, goal, onSaved }: GoalControlProps) {
 
   return (
     <div className="goal-control">
-      <p>{`Daily goal: ${goal} points.`}</p>
       <div className="more-actions">
         {PRESETS.map((value) => (
           <button

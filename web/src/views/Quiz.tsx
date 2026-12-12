@@ -2,7 +2,7 @@
  * The timed quiz.
  *
  * The quiz is the one study screen that reveals NOTHING while it runs. An answer is
- * accepted silently — "N remaining" — and the service buffers it for the batch reveal
+ * accepted silently, and the service buffers it for the batch reveal
  * (`crates/web/src/grade.rs:859-876`). Three invariants live here, and each one shipped as
  * a defect in 1.0:
  *
@@ -156,8 +156,6 @@ export function Quiz({
 
   const [problem, setProblem] = useState<ServedProblem | null>(null);
   const [total, setTotal] = useState(0);
-  // Questions still owed. The first serve numbers it before a question is on screen.
-  const [remaining, setRemaining] = useState(0);
   const [left, setLeft] = useState<number | null>(null);
   const [resumePractice, setResumePractice] = useState(false);
   const [emptyHint, setEmptyHint] = useState(false);
@@ -269,10 +267,8 @@ export function Quiz({
       }
       setTotal(num(s.total));
       // The count is SERVER state. A quiz serve numbers the live question `answered + 1`
-      // (`crates/web/src/serve.rs:159-164`), so the answers already in survive a re-mount
-      // instead of resetting to the full quiz (V6).
-      const answered = Math.max(0, num(s.index) - 1);
-      setRemaining(Math.max(0, num(s.total) - answered));
+      // (`crates/web/src/serve.rs:159-164`), and the header shows that number, so the
+      // answers already in survive a re-mount instead of resetting to the full quiz (V6).
       // QUIZ-budget. The plan task's budget times the WHOLE quiz; the serve value times one
       // question. The serve value is the fallback and nothing more.
       const budget = num(task.time_budget_secs) || num(s.time_budget_secs);
@@ -344,7 +340,6 @@ export function Quiz({
         if (!isQuizReceipt(res)) { finish(); return undefined; }
         // The done screen shows no count, so none is set here.
         if (res.quiz_complete) { finish(); return undefined; }
-        setRemaining(num(res.remaining));
         // A nested call, so this serve owns its own Retry. A failure here leaves the phase
         // at `submitting` — correct: there is nothing to submit until a question is up.
         return call(() => api.taskServe(task.task_id), (next) => {
@@ -394,7 +389,7 @@ export function Quiz({
               number invented here would be a lie about a recorded attempt. */}
           <QuizResults api={api} taskId={task.task_id} onUnauthorized={onUnauthorized} resumePractice={resumePractice} />
           <button ref={doneRef} type="button" className="btn btn-primary" onClick={onDone}>
-            {fromSession ? 'Continue' : 'Back to dashboard'}
+            {fromSession ? 'Continue' : 'Back to the dashboard'}
           </button>
         </div>
       </section>
@@ -407,7 +402,7 @@ export function Quiz({
     return (
       <section className="view-quiz">
         <div className="card summary-card">
-          <h2>Timed quiz</h2>
+          <h2>Quiz</h2>
           <p>{`${round.n} questions, ${where}.`}</p>
           <p>{`Target time: ${minutes} ${minutes === 1 ? 'minute' : 'minutes'}.`}</p>
           <p className="muted">The clock starts when you press Start the quiz. You see no feedback until the end.</p>
@@ -437,11 +432,10 @@ export function Quiz({
       <div className="task-header">
         <div className="task-meta">
           <Chip className="chip-quiz">{taskKindText('quiz', null)}</Chip>
-          <span className="topic-name">Timed quiz</span>
         </div>
         <div className="task-right">
           <span className="progress-count">
-            {`${num(question.index)} / ${num(question.total) || total}`}
+            {`Question ${num(question.index)} of ${num(question.total) || total}`}
           </span>
           {left !== null ? (
             <span className={`timer${left <= QUIZ_URGENT_SECS ? ' urgent' : ''}`}>
@@ -465,14 +459,13 @@ export function Quiz({
           </TypedSubmit>
         </div>
 
-        {/* QUIZ-reveal: a running count and an explicit promise. NOTHING about whether the
-            last answer was right. */}
+        {/* QUIZ-reveal: an explicit promise. NOTHING about whether the last answer was
+            right. */}
         <QuestionReport key={question.problem_id} api={api} hideResult context={{
           task_id: task.task_id, problem_id: question.problem_id, report_kind: 'served',
           problem_text: question.text, answer: '', work: '',
         }} />
         <div className="quiz-note">
-          <span className="remaining">{`${remaining} remaining`}</span>
           <span className="muted">{QUIZ_SILENCE_NOTE}</span>
         </div>
       </div>

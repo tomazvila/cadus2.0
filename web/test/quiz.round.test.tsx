@@ -19,7 +19,7 @@ describe('the quiz control of the More menu', () => {
   it('holds the heading, the lengths and the scopes, with 10 and the course pressed', async () => {
     await mount();
     await userEvent.click(screen.getByText(/^More/));
-    expect(screen.getByText('Timed quiz')).toBeTruthy();
+    expect(screen.getByText('Quiz')).toBeTruthy();
     expect(screen.getByText('How many questions')).toBeTruthy();
     expect(screen.getByText('Take questions from')).toBeTruthy();
     expect(pressed('5')).toBe('false');
@@ -38,7 +38,7 @@ describe('the quiz control of the More menu', () => {
     await userEvent.click(screen.getByText(/^More/));
     await userEvent.click(screen.getByRole('button', { name: '20' }));
     await userEvent.click(screen.getByRole('button', { name: 'All my courses' }));
-    await userEvent.click(screen.getByRole('button', { name: 'Continue' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Open the quiz' }));
     await waitFor(() => expect(view.onQuiz).toHaveBeenCalledTimes(1));
     expect(startQuizRound).toHaveBeenCalledTimes(1);
     expect(startQuizRound).toHaveBeenCalledWith(20, 'all');

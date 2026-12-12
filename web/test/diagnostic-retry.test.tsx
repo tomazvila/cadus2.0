@@ -93,7 +93,7 @@ describe('the stale Retry on placement', () => {
 
     await answer('12');
     const stale = toasts()[0];
-    expect(stale.label).toBe('Retry');
+    expect(stale.label).toBe('Try again');
 
     // The Retry of a real failure stays on screen for the life of the placement.
     await tick(TOAST_TIMEOUT_MS + 1000);

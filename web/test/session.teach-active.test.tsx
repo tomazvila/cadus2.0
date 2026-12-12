@@ -9,7 +9,7 @@ import { act } from 'react';
 import { LESSON, P, TEACHING, answerInput, mount, planOf, press, stubApi } from './helpers/session';
 import type { ApiClient, TeachCheckResponse, TeachResponse } from '@/api/types';
 
-const PRACTISE = "Start practice ▸";
+const PRACTISE = "Start practice";
 
 const STEPS: TeachResponse = {
   ...TEACHING,
@@ -29,7 +29,8 @@ describe('active worked examples', () => {
     const taskServe = vi.fn<ApiClient['taskServe']>(async () => P(1));
     await mount({ plan: planOf(LESSON), api: stubApi({ taskTeach: async () => STEPS, taskTeachCheck, taskServe }) });
 
-    expect(screen.getByText('Worked example')).toBeTruthy();
+    expect(screen.getByText('Example')).toBeTruthy();
+    expect(document.querySelector('.teach-badge')).toBeNull();
     expect(screen.getByText('Both parts divide by 2.')).toBeTruthy();
     expect(screen.queryByLabelText('Answer')).toBeNull();
     await press(PRACTISE);
@@ -44,7 +45,7 @@ describe('active worked examples', () => {
     await mount({ plan: planOf(LESSON), api: stubApi({ taskTeach: async () => WITH_TRY, taskTeachCheck, taskServe }) });
 
     // Only the problem: no concept, no example, no practice button.
-    expect(screen.getByText('Try first')).toBeTruthy();
+    expect(screen.getByText('Try this first')).toBeTruthy();
     expect(screen.queryByText(TEACHING.concept)).toBeNull();
     expect(screen.queryByText('Both parts divide by 2.')).toBeNull();
     expect(screen.queryByRole('button', { name: PRACTISE })).toBeNull();
@@ -54,7 +55,7 @@ describe('active worked examples', () => {
 
     expect(taskTeachCheck).toHaveBeenCalledWith('t-lesson', { part: 'try_first', answer: 'no' });
     await waitFor(() => expect(screen.getByText(TRY_REPLY.reveal)).toBeTruthy());
-    expect(screen.getByText('Not this time. That is fine.')).toBeTruthy();
+    expect(screen.getByText('Not correct. The answer and the method are below.')).toBeTruthy();
     expect(screen.getByText(TEACHING.concept)).toBeTruthy();
     expect(screen.getByText('Both parts divide by 2.')).toBeTruthy();
 

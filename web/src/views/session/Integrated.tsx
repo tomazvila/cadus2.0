@@ -10,11 +10,11 @@
  *
  * TWO PANELS, NEVER ONE. The reply splits what the service decided from what the learner
  * claimed:
- *   * "Answers" holds the verdicts. The checker decided every one of them from the
+ *   * "Result" holds the verdicts. The checker decided every one of them from the
  *     authored answer and its contract.
- *   * "Your reasoning" holds the learner's own words. The service records them and marks
- *     them neither right nor wrong, and this screen says so in those words. No prose is
- *     corrected anywhere in this product.
+ *   * "Your reasoning" holds the learner's own words, and shows only when the learner
+ *     wrote some. The service records them and marks them neither right nor wrong; the
+ *     label of the field says so. No prose is corrected anywhere in this product.
  *
  * HINTS FADE. A ladder is asked for one rung at a time, and the count of opened rungs
  * rides with the submission: a field answered after a hint is `assisted` in the reply, so
@@ -338,7 +338,7 @@ export function Integrated({ api, reportApi, taskId, problem, onGraded, onContin
 
       {grade ? (
         <div className="integrated-result">
-          <h3>Answers</h3>
+          <h3>Result</h3>
           <p className="integrated-score">
             {grade.correct_steps} of {grade.total_steps} steps, and the final answer is{' '}
             {verdictOf(grade.final)}.
@@ -362,13 +362,12 @@ export function Integrated({ api, reportApi, taskId, problem, onGraded, onContin
           <p className="integrated-interpretation">{grade.interpretation}</p>
 
           {onContinue ? <button ref={continueRef} type="button" className="btn btn-primary" onClick={onContinue}>Continue</button> : null}
-          <h3>Your reasoning</h3>
-          <p className="integrated-reasoning-note">
-            Your reasoning is not marked. It changes none of the results above.
-          </p>
-          <p className="integrated-reasoning-text">
-            {grade.reasoning.recorded ? grade.reasoning.note : 'You wrote no note.'}
-          </p>
+          {grade.reasoning.recorded ? (
+            <>
+              <h3>Your reasoning</h3>
+              <p className="integrated-reasoning-text">{grade.reasoning.note}</p>
+            </>
+          ) : null}
         </div>
       ) : null}
 

@@ -61,7 +61,7 @@ describe('the last-studied line', () => {
 });
 
 describe('the dashboard sub-line', () => {
-  it('starts with the unfinished topic and ends with the minutes line', async () => {
+  it('starts with the unfinished topic, and leaves the time to the Today card that lists the set', async () => {
     await mount({
       api: stubApi({
         getStatus: async () => status({
@@ -74,8 +74,9 @@ describe('the dashboard sub-line', () => {
         }),
       }),
     });
-    expect(await screen.findByText('Unfinished: Fractions. Up next: 2 reviews.')).toBeTruthy();
-    expect(screen.getByText('About 20 minutes')).toBeTruthy();
+    expect(await screen.findByText('Unfinished: Fractions.')).toBeTruthy();
+    expect(screen.queryByText(/Up next/)).toBeNull();
+    expect(screen.queryByText('About 20 minutes')).toBeNull();
   });
 });
 

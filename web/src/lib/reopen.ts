@@ -18,7 +18,7 @@ export function reopensText(iso: string, now: Date = new Date(), zone?: string |
 
 /** "<Topic name> opens again tomorrow at 18:04. A lesson with too many misses waits one day." */
 export function frontierWaitText(wait: FrontierWait, now?: Date, zone?: string | null): string {
-  const name = wait.topic.name ?? wait.topic.id;
+  const name = wait.topic.name ?? 'The lesson';
   const when = reopensText(wait.until, now, zone);
   const opens = when ? `${name} opens again ${when}.` : `${name} opens again soon.`;
   return `${opens} A lesson with too many misses waits one day.`;

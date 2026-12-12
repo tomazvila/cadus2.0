@@ -367,6 +367,7 @@ function Screen({ api, route, view, placement, onUnauthorized, goHome, setView, 
         <CurriculumMap
           {...common}
           initialPicked={view.picked ?? null}
+          backLabel={BACK_LABELS[view.back.name] ?? 'Back'}
           onExit={() => { setView(view.back); }}
           onRead={(id) => { setView({ name: 'read', topic: id, back: { ...view, picked: id } }); }}
         />

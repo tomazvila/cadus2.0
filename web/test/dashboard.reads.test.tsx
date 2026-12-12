@@ -59,17 +59,18 @@ describe('the course picker', () => {
 describe('the payload shapes', () => {
   it('names one review and one lesson in the singular, and a drill', async () => {
     await mount({
-      api: stubApi({ getStatus: async () => status({ due_reviews: 1, frontier: 1, drill_due: true }) }),
+      api: stubApi({ getStatus: async () => status({ due_reviews: 1, frontier: 1, drill_due: true, today: null }) }),
     });
-    expect(screen.getByText('Up next: 1 review · 1 new lesson · a drill.')).toBeTruthy();
+    expect(screen.getByText('Up next: 1 review · 1 new lesson · speed practice.')).toBeTruthy();
   });
 
-  it('says practice is ready when only a nearly-due review is scheduled', async () => {
+  it('puts no filler line under the main button when only a nearly-due review is scheduled', async () => {
     await mount({
       api: stubApi({ getStatus: async () => status({ ...EMPTY_PLAN, nearly_due: 1 }) }),
     });
-    expect(screen.getByText('Practice is ready.')).toBeTruthy();
-    expect(primaries()[0].textContent).toBe('▶ Continue studying');
+    expect(screen.queryByText('Practice is ready.')).toBeNull();
+    expect(screen.queryByText(/Up next/)).toBeNull();
+    expect(primaries()[0].textContent).toBe('Continue studying');
   });
 
   it('draws an empty ring on a goal of zero, and names no course arc without courses', async () => {
@@ -85,7 +86,7 @@ describe('the payload shapes', () => {
     expect(screen.getByRole('heading', { name: '5 / 0 points today' })).toBeTruthy();
     expect(document.querySelector('.ring-label strong')!.textContent).toBe('0%');
     expect(document.querySelector('.course-arc')).toBeNull();
-    expect(screen.getByText('your course · 18% complete')).toBeTruthy();
+    expect(screen.queryByText(/% complete/)).toBeNull();
   });
 });
 
@@ -120,7 +121,7 @@ describe('the reads', () => {
     // Read two lands with 2 due; the stale read three lands with 9 and changes nothing.
     await act(async () => { held[1]!.resolve(status({ due_reviews: 2 })); });
     await act(async () => { held[2]!.resolve(status({ due_reviews: 9 })); });
-    expect(screen.getByText('Up next: 2 reviews · 4 new lessons.')).toBeTruthy();
+    expect(screen.getByText('Lesson · Fractions · about 15 minutes')).toBeTruthy();
   });
 
   it('recovers with the next good read after a retried failure fails again', async () => {
@@ -157,7 +158,7 @@ describe('the reads', () => {
     // failed generation stays at 2, so the next good read still paints.
     await act(async () => { held[2]!.reject(new ApiError(500, 'server_error', 'Down.')); });
     await act(async () => { held[1]!.reject(new ApiError(500, 'server_error', 'Down.')); });
-    expect(screen.getByText('You are all caught up. Nice work.')).toBeTruthy();
+    expect(screen.getByText('Nothing is due now.')).toBeTruthy();
     expect(screen.queryByText('Could not load your dashboard. Check your connection, then press Try again.')).toBeNull();
   });
 
@@ -167,7 +168,7 @@ describe('the reads', () => {
     const gate = new Promise<void>((r) => { release = r; });
     const sessionStart = vi.fn(async () => { await gate; return started; });
     const view = await mount({ api: stubApi({ sessionStart }) });
-    await pressInMenu('Continue');
+    await pressInMenu('Open the quiz');
     await userEvent.click(screen.getByRole('button', { name: 'Continue studying' }));
     expect(sessionStart).toHaveBeenCalledTimes(2);
 
@@ -186,7 +187,7 @@ describe('the reads', () => {
     const gate = new Promise<void>((r) => { release = r; });
     const startQuizRound = vi.fn(async () => { await gate; return round; });
     const view = await mount({ api: stubApi({ startQuizRound }) });
-    await pressInMenu('Continue');
+    await pressInMenu('Open the quiz');
     await waitFor(() => expect(startQuizRound).toHaveBeenCalledTimes(1));
 
     view.unmount();
@@ -197,9 +198,9 @@ describe('the reads', () => {
 
   it('DEP-3: a refused export with no message toasts the generic line', async () => {
     await mount({ api: stubApi({ downloadExport: async () => { throw new Error(''); } }) });
-    await pressInMenu('Download my data');
+    await pressInMenu('Download all my answers');
 
     await waitFor(() => expect(toastStore.getSnapshot().length).toBe(1));
-    expect(toastStore.getSnapshot()[0].message).toBe('Could not export your data. Try again in a minute.');
+    expect(toastStore.getSnapshot()[0].message).toBe('The download did not start. Try again in a minute.');
   });
 });

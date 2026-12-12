@@ -16,9 +16,9 @@ const CHAPTER: ReadingEntry = {
 };
 
 describe('ReadingFold', () => {
-  it('starts closed under the label "Read more about this course"', () => {
+  it('starts closed under the label "Books and texts for this course"', () => {
     const { container } = render(<ReadingFold reading={[LINK, CHAPTER]} />);
-    expect(screen.getByText('Read more about this course')).toBeTruthy();
+    expect(screen.getByText('Books and texts for this course')).toBeTruthy();
     expect((container.querySelector('details') as HTMLDetailsElement).open).toBe(false);
   });
 

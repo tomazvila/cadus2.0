@@ -45,7 +45,7 @@ pub(super) fn submission(body: Option<&Value>) -> Result<Submission, ApiError> {
         return Err(ApiError::new(
             StatusCode::PAYLOAD_TOO_LARGE,
             ANSWER_TOO_LARGE,
-            "answer or work exceeds the size limit.",
+            "Your answer is too long. Shorten it, then send it again.",
         ));
     }
     Ok(Submission {

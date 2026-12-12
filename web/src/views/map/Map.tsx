@@ -30,7 +30,6 @@ import { MathName } from '@/components/MathName';
 import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
 import { useCall } from '@/hooks/useCall';
 import { LoadingBlock } from '@/components/primitives';
-import { pct } from '@/lib/format';
 import '../../styles/fix-map.css';
 import { STATES, countByStatus } from './layout';
 import { TopicProofs } from '@/views/proofs/Proofs';
@@ -99,7 +98,7 @@ const NO_NODES: GraphNode[] = [];
 const NO_EDGES: GraphEdge[] = [];
 
 export function CurriculumMap({
-  api, demo, onUnauthorized, onExit, onRead, initialPicked = null, backLabel = 'Back to dashboard',
+  api, demo, onUnauthorized, onExit, onRead, initialPicked = null, backLabel = 'Back',
 }: CurriculumMapProps) {
   const call = useCall({ demo, onUnauthorized });
   const [data, setData] = useState<GraphResponse | null>(null);
@@ -209,9 +208,6 @@ export function CurriculumMap({
           {backLabel}
         </button>
         <h1 className="h-screen">Map</h1>
-        <span className="map-readout mono">
-          {`${String(data.counts.nodes)} topics · ${String(data.counts.edges)} links · ${String(data.counts.mastered)} mastered`}
-        </span>
       </div>
 
       <div className="map-controls">
@@ -223,10 +219,9 @@ export function CurriculumMap({
           onChange={(e) => { changeScope(e.target.value); }}
         >
           <option value="">Your course</option>
-          {data.courses.map((course) => (
-            <option key={course.id} value={course.id}>
-              {course.current ? `${course.name} ·` : course.name}
-            </option>
+          {/* "Your course" is the current course, so the list does not name it again. */}
+          {data.courses.filter((course) => !course.current).map((course) => (
+            <option key={course.id} value={course.id}>{course.name}</option>
           ))}
           <option value="all">Every course</option>
         </select>
@@ -238,10 +233,9 @@ export function CurriculumMap({
             <button
               type="button"
               className="btn btn-ghost"
-              title="Zoom out to show the whole map (0)"
               onClick={() => handleRef.current?.fit()}
             >
-              Show all
+              Fit to screen
             </button>
             <button
               type="button"
@@ -275,12 +269,12 @@ export function CurriculumMap({
         </button>
       </div>
 
-      <div className="map-legend" role="status">
+      <div className="map-legend">
         {STATES.map((state) => (
           <span key={state.id} className="legend-chip">
             <i className={`legend-dot ld-${state.id}`} aria-hidden="true" />
             <span>{state.label}</span>
-            <b className="mono">{String(counts[state.id])}</b>
+            <b>{String(counts[state.id])}</b>
           </span>
         ))}
       </div>
@@ -337,14 +331,12 @@ export function CurriculumMap({
 
         {selected && !listMode ? (
           <aside className="map-panel" aria-label="Topic detail">
-            <h2><MathName>{selected.name ?? selected.id}</MathName></h2>
-            <p className="map-panel-id mono">{selected.id}</p>
+            <h2><MathName>{selected.name ?? 'Topic'}</MathName></h2>
             <p className="map-panel-state">
               <i className={`legend-dot ld-${selected.status}`} aria-hidden="true" />
               {labelOf(selected.status)}
               <span className="muted">{` · ${selected.module}`}</span>
             </p>
-            <p className="mono">{abilityLine(selected)}</p>
             <Neighbors title="Learn first" ids={before} nodes={nodes} onPick={pick} />
             <Neighbors title="Opens next" ids={after} nodes={nodes} onPick={pick} />
             <button type="button" className="btn btn-ghost" onClick={() => { onRead(selected.id); }}>
@@ -387,7 +379,7 @@ function MapList({ nodes, query, onRead }: { nodes: GraphNode[]; query: string; 
             <summary>
               <i className={`legend-dot ld-${state.id}`} aria-hidden="true" />
               <span>{state.label}</span>
-              <span className="mono muted">{String(rows.length)}</span>
+              <span className="muted">{String(rows.length)}</span>
             </summary>
             <ul>
               {rows.map((node) => (
@@ -395,12 +387,10 @@ function MapList({ nodes, query, onRead }: { nodes: GraphNode[]; query: string; 
                   {/* The list is the first view on a phone: the name opens the lesson text,
                       as the detail panel of the graph does. */}
                   <button type="button" className="map-link" onClick={() => { onRead(node.id); }}>
-                    <span><MathName>{node.name ?? node.id}</MathName></span>
+                    <span><MathName>{node.name ?? 'Topic'}</MathName></span>
                   </button>
-                  {/* Everything the sighted reader gets from the detail panel. A row of
-                      name alone makes the canvas's promise of a screen-readable version
-                      false. */}
-                  <span className="muted small">{`: ${node.module} · ${abilityLine(node)}`}</span>
+                  {/* The part of the course, as the detail panel of the graph shows it. */}
+                  <span className="muted small">{`: ${node.module}`}</span>
                 </li>
               ))}
             </ul>
@@ -436,7 +426,7 @@ function Neighbors({ title, ids, nodes, onPick }: {
         {named.map((n) => (
           <li key={n.id}>
             <button type="button" className="map-link" onClick={() => { onPick(n.id); }}>
-              <MathName>{n.name ?? n.id}</MathName>
+              <MathName>{n.name ?? 'Topic'}</MathName>
             </button>
           </li>
         ))}
@@ -448,9 +438,4 @@ function Neighbors({ title, ids, nodes, onPick }: {
 /** The legend label of one state. `STATES` names every `TopicStatus`, so the find holds. */
 function labelOf(status: TopicStatus): string {
   return STATES.find((s) => s.id === status)!.label;
-}
-
-/** The one number the 2.0 payload carries per topic. */
-function abilityLine(node: GraphNode): string {
-  return `ability ${String(pct(node.ability))}%`;
 }

@@ -148,7 +148,7 @@ describe('the Retry that proceeds, and the one the timeout refuses', () => {
     const taskAnswer = vi.fn<ApiClient['taskAnswer']>(flakyOnce(() => receipt({ remaining: 2 })));
     await mount({ api: stubApi({ taskServe, taskAnswer }) });
     await submitAnswer('7/12');
-    expect(toasts()[0].label).toBe('Retry');
+    expect(toasts()[0].label).toBe('Try again');
 
     await act(async () => { fireToastAction(toasts()[0].id); });
     expect(posted(taskAnswer)).toEqual([['q1', '7/12'], ['q1', '7/12']]);
@@ -164,7 +164,7 @@ describe('the Retry that proceeds, and the one the timeout refuses', () => {
     // The answer fails, and its Retry is armed. Then the clock runs out on the SAME question.
     await submitAnswer('7');
     const answerRetry = toasts()[0];
-    expect(answerRetry.label).toBe('Retry');
+    expect(answerRetry.label).toBe('Try again');
     await tick(3000);
     expect(posted(taskAnswer)).toEqual([['q1', '7'], ['q1', '']]);
 
@@ -173,7 +173,7 @@ describe('the Retry that proceeds, and the one the timeout refuses', () => {
     await act(async () => { fireToastAction(answerRetry.id); });
     expect(taskAnswer).toHaveBeenCalledTimes(2);
     expect(toasts().map((t) => [t.label, t.kind])).toEqual([
-      [undefined, 'info'], ['Retry', 'error'], [undefined, 'info'],
+      [undefined, 'info'], ['Try again', 'error'], [undefined, 'info'],
     ]);
     expect(toasts()[2].message).toBe(RETRY_STALE_MESSAGE);
   });
@@ -186,7 +186,7 @@ describe('the Retry that proceeds, and the one the timeout refuses', () => {
     expect(posted(taskAnswer)).toEqual([['q1', '']]);
 
     // The card is locked, so the Retry is the one way on, and it resumes the fill.
-    await act(async () => { fireToastAction(toasts().find((t) => t.label === 'Retry')!.id); });
+    await act(async () => { fireToastAction(toasts().find((t) => t.label === 'Try again')!.id); });
     await tick(0);
     expect(posted(taskAnswer)).toEqual([['q1', ''], ['q1', '']]);
     expect(screen.getByText('Quiz complete')).toBeTruthy();
@@ -198,7 +198,7 @@ describe('the Retry that proceeds, and the one the timeout refuses', () => {
     const { unmount } = await mount({ task: { ...QUIZ, time_budget_secs: 1 }, api: stubApi({ taskAnswer }) });
     await tick(1000);
     expect(taskAnswer).toHaveBeenCalledTimes(1);
-    const stale = toasts().find((t) => t.label === 'Retry')!;
+    const stale = toasts().find((t) => t.label === 'Try again')!;
     unmount();
     // The time-up line expired with the fake clock; the refusal is the one toast left.
     await tick(6000);
@@ -213,8 +213,9 @@ describe('the payload shapes', () => {
     const taskServe = vi.fn<ApiClient['taskServe']>(async () => Q(1, { total: null }));
     const taskAnswer = vi.fn<ApiClient['taskAnswer']>(async () => completed());
     await mount({ api: stubApi({ taskServe, taskAnswer }) });
-    expect(document.querySelector('.progress-count')!.textContent).toBe('1 / 0');
-    expect(document.querySelector('.remaining')!.textContent).toBe('0 remaining');
+    expect(document.querySelector('.progress-count')!.textContent).toBe('Question 1 of 0');
+    // The header holds the one count. No second count shows under the question.
+    expect(document.querySelector('.remaining')).toBeNull();
 
     await submitAnswer('7');
     expect(screen.getByText('Your answers are recorded.')).toBeTruthy();

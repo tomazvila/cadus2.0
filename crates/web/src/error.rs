@@ -171,7 +171,7 @@ impl ApiError {
         Self::new(
             StatusCode::TOO_MANY_REQUESTS,
             RATE_LIMITED,
-            "Too many requests; please wait a bit and try again.",
+            "Too many requests. Wait, then try again.",
         )
     }
 

@@ -5,7 +5,7 @@
  * Each one is pure render over the props the placement hands it, so `Diagnostic.tsx` keeps
  * the phase machine and the beat, and none of the markup around them.
  */
-import { Cross, Stat, Tick } from '@/components/primitives';
+import { Cross, Question, Stat, Tick } from '@/components/primitives';
 import type { DiagAnswerResponse, DiagFinishResponse, DiagProbe } from '@/api/diag';
 
 /** The line a failed start leaves on the intro card. */
@@ -26,14 +26,13 @@ const GROUND_RULES: readonly { head: string; body: string }[] = [
   },
   {
     head: 'Answer honestly.',
-    body: 'This is not a test you can fail. It only finds the right place to start.'
-      + ' Overstating or understating what you know wastes your own time later.',
+    body: 'You cannot fail. If you overstate or understate what you know, you lose time later.',
   },
 ];
 
-/** The name a probe shows: the record's name or id in 2.0, the bare string in 1.0. */
+/** The name a probe shows: the record's name in 2.0, the bare string in 1.0. An id never shows. */
 export function topicName(t: DiagProbe['topic']): string {
-  return (t && typeof t === 'object' ? (t.name ?? t.id) : t) ?? 'Topic';
+  return (t && typeof t === 'object' ? t.name : t) ?? 'Topic';
 }
 
 export interface IntroCardProps {
@@ -52,10 +51,10 @@ export function IntroCard({ cardRef, startFailed, resume, onBegin, onExit }: Int
     <section className="view-diagnostic">
       {/* `tabindex="-1"` so the card holds focus without being interactive (R15). */}
       <div className="card intro-card" tabIndex={-1} ref={cardRef}>
-        <h2>Before we start</h2>
+        <h2>Starting questions</h2>
         <p className="muted">
-          This short set of questions finds where you should start. It takes a few minutes, and
-          there is no way to fail it. Three ground rules keep it accurate:
+          These questions find where you start: up to 40 short questions. You can stop at any
+          time and continue later. Three rules keep the result accurate:
         </p>
         <ul className="intro-rules">
           {GROUND_RULES.map((rule) => (
@@ -74,7 +73,7 @@ export function IntroCard({ cardRef, startFailed, resume, onBegin, onExit }: Int
         {startFailed ? <p className="intro-error">{DIAG_START_FAILED}</p> : null}
         <div className="actions">
           <button type="button" className="btn btn-primary" onClick={onBegin}>
-            {resume ? 'Continue the questions' : 'Start the questions'}
+            {resume ? 'Continue the starting questions' : 'Answer the starting questions'}
           </button>
           <button type="button" className="btn btn-ghost" onClick={onExit}>
             Not now
@@ -100,7 +99,7 @@ export function PlacementDone({ summary, homeRef, onExit }: PlacementDoneProps) 
         <div className="empty">
           <p>The starting questions are finished.</p>
           <button ref={homeRef} type="button" className="btn btn-primary" onClick={onExit}>
-            Back to dashboard
+            Back to the dashboard
           </button>
         </div>
       </section>
@@ -129,7 +128,7 @@ export function PlacementDone({ summary, homeRef, onExit }: PlacementDoneProps) 
           </div>
         ) : null}
         <button ref={homeRef} type="button" className="btn btn-primary" onClick={onExit}>
-          Back to dashboard
+          Back to the dashboard
         </button>
       </div>
     </section>
@@ -146,7 +145,7 @@ function verdictOf({ res, skipped }: ProbeResult): { kind: string; title: string
   if (res.outcome === 'ungraded') return { kind: 'ungraded', title: 'Not marked' };
   if (res.correct) return { kind: 'correct', title: 'Correct' };
   if (skipped) return { kind: 'skip', title: 'Skipped' };
-  return { kind: 'incorrect', title: 'Not this time' };
+  return { kind: 'incorrect', title: 'Not correct' };
 }
 
 /** DIAG-nosol: a mark and a title. NOTHING else — no solution and no expected answer. */
@@ -154,7 +153,7 @@ export function ProbeFeedback({ result }: { result: ProbeResult }) {
   const { kind, title } = verdictOf(result);
   return (
     <div className={`feedback feedback-${kind}`}>
-      <span className="feedback-mark">{kind === 'ungraded' ? '—' : result.res.correct ? <Tick /> : <Cross />}</span>
+      <span className="feedback-mark">{kind === 'ungraded' ? <Question /> : result.res.correct ? <Tick /> : <Cross />}</span>
       <span className="feedback-title">{title}</span>
     </div>
   );

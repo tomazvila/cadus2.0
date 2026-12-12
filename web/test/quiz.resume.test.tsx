@@ -21,7 +21,7 @@ it('offers the recorded reveal when the first serve reports task_complete', asyn
   expect(document.querySelector('.timer')).toBeNull();
   expect(taskAnswer).not.toHaveBeenCalled();
   expect(taskQuizResult).not.toHaveBeenCalled();
-  await press('Review results');
+  await press('Show my results');
   expect(taskQuizResult).toHaveBeenCalledWith('t-quiz', false);
   expect(screen.getByText('100% of marked answers right · 10 points')).toBeTruthy();
 });
@@ -32,11 +32,11 @@ it('resumes server-owned feedback practice without revealing the original answer
   }));
   const taskAnswer = vi.fn<ApiClient['taskAnswer']>();
   await mount({ api: stubApi({ taskServe, taskAnswer }) });
-  expect(screen.getByText('Practice on your own')).toBeTruthy();
-  expect(screen.queryByRole('button', { name: 'Review results' })).toBeNull();
+  expect(screen.getByText('Practice the skills you missed')).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Show my results' })).toBeNull();
   expect(document.querySelector('.timer')).toBeNull();
   expect(taskAnswer).not.toHaveBeenCalled();
-  await press('Start fresh practice');
+  await press('Try a fresh problem');
   expect(screen.getByText('Fresh practice question')).toBeTruthy();
   expect(taskServe.mock.calls).toEqual([['t-quiz'], ['t-quiz']]);
 });
@@ -50,7 +50,7 @@ it.each([
   await mount({ api: stubApi({ taskServe }) });
   expect(screen.queryByText('Quiz complete')).toBeNull();
   expect(screen.queryByRole('textbox')).toBeNull();
-  const retry = toasts().find((item) => item.label === 'Retry')!;
+  const retry = toasts().find((item) => item.label === 'Try again')!;
   expect(retry).toBeTruthy();
   await act(async () => { fireToastAction(retry.id); });
   expect(screen.getByText('Question 1.')).toBeTruthy();

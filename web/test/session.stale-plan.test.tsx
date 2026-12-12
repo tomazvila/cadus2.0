@@ -26,7 +26,7 @@ describe('stale session plan recovery', () => {
     const taskAnswer = vi.fn<ApiClient['taskAnswer']>(passed);
     await mount({ plan: planOf(REVIEW, stale), api: stubApi({ taskServe, taskAnswer }) });
     await submitAnswer('-4');
-    await press('Continue →');
+    await press('Continue');
     expect(screen.queryByLabelText('Answer')).toBeNull();
     expect(document.querySelector('.problem-text')).toBeNull();
     expect(screen.getByText('Getting your next problem…')).toBeTruthy();
@@ -48,7 +48,7 @@ describe('stale session plan recovery', () => {
       const taskAnswer = vi.fn<ApiClient['taskAnswer']>(passed);
       await mount({ plan: planOf(REVIEW, stale), api: stubApi({ getPlan, taskServe, taskAnswer }) });
       await submitAnswer('-4');
-      await press('Continue →');
+      await press('Continue');
       expect(getPlan).toHaveBeenCalledTimes(1);
       expect(taskServe.mock.calls.map(([id]) => id)).toEqual(['t-review', 't-stale', 't-current']);
       expect(screen.getByText('Fresh question')).toBeTruthy();

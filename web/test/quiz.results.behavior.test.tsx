@@ -38,11 +38,11 @@ it('renders ungraded answers separately, including blank answers and absent reas
     ],
   };
   show(stubApi({ taskQuizResult: async () => result }));
-  await press('Review results');
+  await press('Show my results');
   expect(screen.getByText('Some answers are not marked yet. No progress or points are added until they are.')).toBeTruthy();
   expect(screen.getByText('Your answer: (blank)')).toBeTruthy();
-  expect(screen.getByText('Not marked yet: Ambiguous notation')).toBeTruthy();
-  expect(screen.getByText('Not marked yet: the check did not finish. Your answer is saved.')).toBeTruthy();
+  expect(screen.getByText('Not marked: Ambiguous notation')).toBeTruthy();
+  expect(screen.getByText('Not marked. Your answer is saved.')).toBeTruthy();
   expect(within(screen.getByText('Confirmed answer').closest('article')!).getByText('Correct')).toBeTruthy();
   expect(screen.queryByText('Hidden solution')).toBeNull();
   expect(screen.queryByRole('button', { name: /Practice missed skills/ })).toBeNull();
@@ -53,11 +53,11 @@ it('reopens pending practice only when the server confirms it remains pending', 
     .mockResolvedValueOnce({ ...emptyResult, practice_pending: true })
     .mockResolvedValue(emptyResult);
   show(stubApi({ taskQuizResult }));
-  await press('Review results');
+  await press('Show my results');
   await press('Practice the skills you missed');
   expect(taskQuizResult.mock.calls).toEqual([['recorded-quiz', false], ['recorded-quiz', true]]);
   expect(screen.getByText('100% of marked answers right · 10 points')).toBeTruthy();
-  expect(screen.queryByRole('button', { name: 'Start fresh practice' })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Try a fresh problem' })).toBeNull();
 });
 
 it('unlocks a failed reveal and accepts only one request while its retry is pending', async () => {
@@ -65,11 +65,11 @@ it('unlocks a failed reveal and accepts only one request while its retry is pend
   const taskQuizResult = vi.fn<ApiClient['taskQuizResult']>()
     .mockRejectedValueOnce(busy()).mockReturnValue(pending.promise);
   show(stubApi({ taskQuizResult }));
-  await press('Review results');
-  expect(screen.getByRole('button', { name: 'Review results' }).hasAttribute('disabled')).toBe(false);
-  doubleClick('Review results');
+  await press('Show my results');
+  expect(screen.getByRole('button', { name: 'Show my results' }).hasAttribute('disabled')).toBe(false);
+  doubleClick('Show my results');
   expect(taskQuizResult).toHaveBeenCalledTimes(2);
-  expect(screen.getByRole('button', { name: 'Review results' }).hasAttribute('disabled')).toBe(true);
+  expect(screen.getByRole('button', { name: 'Show my results' }).hasAttribute('disabled')).toBe(true);
   await act(async () => { pending.release(emptyResult); });
   expect(screen.getByText('Your quiz result')).toBeTruthy();
 });
@@ -79,11 +79,11 @@ it('unlocks a failed fresh serve and gates repeated clicks until its problem arr
   const taskServe = vi.fn<ApiClient['taskServe']>()
     .mockRejectedValueOnce(busy()).mockReturnValue(pending.promise);
   show(stubApi({ taskServe }), true);
-  await press('Start fresh practice');
-  expect(screen.getByRole('button', { name: 'Start fresh practice' }).hasAttribute('disabled')).toBe(false);
-  doubleClick('Start fresh practice');
+  await press('Try a fresh problem');
+  expect(screen.getByRole('button', { name: 'Try a fresh problem' }).hasAttribute('disabled')).toBe(false);
+  doubleClick('Try a fresh problem');
   expect(taskServe.mock.calls).toEqual([['recorded-quiz'], ['recorded-quiz']]);
-  expect(screen.getByRole('button', { name: 'Start fresh practice' }).hasAttribute('disabled')).toBe(true);
+  expect(screen.getByRole('button', { name: 'Try a fresh problem' }).hasAttribute('disabled')).toBe(true);
   await act(async () => { pending.release(Q(1)); });
   expect(screen.getByText('Question 1.')).toBeTruthy();
 });
@@ -93,7 +93,7 @@ it('keeps a failed answer editable, ignores whitespace, and gates a repeated sub
   const taskAnswer = vi.fn<ApiClient['taskAnswer']>()
     .mockRejectedValueOnce(busy()).mockReturnValue(pending.promise);
   show(stubApi({ taskAnswer }), true);
-  await press('Start fresh practice');
+  await press('Try a fresh problem');
   await answerPractice('   ');
   expect(taskAnswer).not.toHaveBeenCalled();
   await answerPractice('17');
@@ -117,12 +117,12 @@ it.each([
   const taskServe = vi.fn<ApiClient['taskServe']>()
     .mockResolvedValueOnce(Q(1)).mockResolvedValue(Q(2));
   show(stubApi({ taskServe, taskAnswer: async () => reply }), true);
-  await press('Start fresh practice');
+  await press('Try a fresh problem');
   await answerPractice();
   expect(screen.getByText(message)).toBeTruthy();
   expect(screen.queryByRole('textbox')).toBeNull();
   expect(screen.queryByText('Divide both parts by 2.') !== null).toBe(reply.outcome !== 'ungraded');
-  await press('Next fresh problem');
+  await press('Try a fresh problem');
   expect(screen.queryByText(message)).toBeNull();
   expect(screen.queryByText('Divide both parts by 2.')).toBeNull();
   expect(screen.getByText('Question 2.')).toBeTruthy();
@@ -133,9 +133,9 @@ it.each([['quiz receipt', receipt()], ['rework', REWORK]])(
   'keeps fresh practice free of a verdict from an unexpected %s response',
   async (_label, reply) => {
     show(stubApi({ taskAnswer: async () => reply }), true);
-    await press('Start fresh practice');
+    await press('Try a fresh problem');
     await answerPractice();
-    expect(screen.getByRole('button', { name: 'Start fresh practice' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Try a fresh problem' })).toBeTruthy();
     expect(screen.queryByText('Divide both parts by 2.')).toBeNull();
     expect(screen.queryByText(/Practice done/)).toBeNull();
   },

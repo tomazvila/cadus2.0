@@ -14,7 +14,7 @@ describe('the Read the lesson button', () => {
   it('shows after a miss and opens the lesson text by topic id', () => {
     const onRead = vi.fn();
     render(<Feedback res={graded({ correct: false })} hasNext onContinue={noop} onEnd={noop} lessonTopic={TOPIC} onRead={onRead} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Read the lesson: Fractions' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Read the lesson text' }));
     expect(onRead).toHaveBeenCalledWith('fractions');
   });
 
@@ -37,7 +37,7 @@ describe('the Read the lesson button', () => {
     const api = stubApi({ taskAnswer: async () => graded({ correct: false }) });
     const view = await mount({ api, plan: planOf(REVIEW) });
     await submitAnswer('1');
-    await press('Read the lesson: Fractions');
+    await press('Read the lesson text');
     expect(view.onRead).toHaveBeenCalledWith('fractions');
     view.unmount();
   });

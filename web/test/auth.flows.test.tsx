@@ -77,7 +77,7 @@ describe('the field checks', () => {
     type('Email', 'learner@example.com');
     press('Email me a reset link');
 
-    expect(await alertText()).toBe('Too many attempts. Please wait a minute, then try again.');
+    expect(await alertText()).toBe('Too many attempts. Wait, then try again.');
     expect(screen.getByRole('button', { name: 'Email me a reset link' })).toBeTruthy();
   });
 
@@ -159,11 +159,11 @@ describe('the sent card', () => {
 });
 
 describe('the message map, the rest of it', () => {
-  it('reads the service line for weak_password and network, and falls back when it is absent', () => {
-    expect(messageFor(new ApiError(400, 'weak_password', 'Too common.'))).toBe('Too common.');
+  it('gives weak_password its own line, and reads the client line for network', () => {
+    expect(messageFor(new ApiError(400, 'weak_password', 'Too common.'))).toBe('Use a password of 8 to 256 characters.');
     // An `ApiError` always carries a message; a foreign throw with the code alone does not.
     expect(messageFor({ code: 'weak_password' })).toBe(
-      'Choose a stronger password (at least 8 characters).',
+      'Use a password of 8 to 256 characters.',
     );
     expect(messageFor(new ApiError(0, 'network', 'Offline.'))).toBe('Offline.');
     expect(messageFor({ code: 'network' })).toBe(

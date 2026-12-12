@@ -305,7 +305,7 @@ pub(crate) fn defer(session: &str) -> bool {
 
 /// The line the learner reads when an answer crossed midnight.
 pub const ROLLED_OVER_NOTICE: &str =
-    "A new day started. Your answer is graded. The plan of today loads next.";
+    "A new day started. Your answer is marked. Today's plan loads now.";
 
 /// `POST /api/task/{task_id}/answer`: grade first, then roll over.
 ///

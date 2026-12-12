@@ -122,7 +122,7 @@ returns the whole verdict from local CPU and hands the prose off:
                   | { "status": "ready", "error_tags": [...], "prose": "..." }
                   | { "status": "not_offered" },
   "rolled_over":  true,                       // only when a new day started (D-S7)
-  "rolled_over_notice": "A new day started. Your answer is graded. The plan of today loads next."
+  "rolled_over_notice": "A new day started. Your answer is marked. Today's plan loads now."
 }
 ```
 

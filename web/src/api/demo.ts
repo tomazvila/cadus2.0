@@ -468,7 +468,7 @@ export function createDemoApi(): ApiClient {
     taskHint: async (taskId, problemId) => {
       if (taskId !== DEMO_TASK_ID) refuse(404, 'unknown_task', 'The demo plans one task.');
       if (problemId !== DEMO_PROBLEMS[cursor].problem_id) {
-        refuse(404, 'unknown_problem', 'That problem changed. Press Retry to get a new one.');
+        refuse(404, 'unknown_problem', 'That problem changed. Press Try again to get a new one.');
       }
       hintCount = Math.min(hintCount + 1, DEMO_HINTS.length);
       return reply({ hint: DEMO_HINTS[hintCount - 1], hint_number: hintCount });
@@ -498,7 +498,7 @@ export function createDemoApi(): ApiClient {
       if (taskId !== DEMO_TASK_ID) refuse(404, 'unknown_task', 'The demo plans one task.');
       const problem = DEMO_PROBLEMS[cursor];
       if (body.problem_id !== problem.problem_id) {
-        refuse(404, 'unknown_problem', 'That problem changed. Press Retry to get a new one.');
+        refuse(404, 'unknown_problem', 'That problem changed. Press Try again to get a new one.');
       }
       const gaveUp = body.gave_up === true;
       const correct = !gaveUp && norm(body.answer) === norm(problem.expected);
@@ -563,7 +563,7 @@ export function createDemoApi(): ApiClient {
       refuse(403, 'forbidden', 'This route serves an admin account only.'),
 
     downloadExport: async () =>
-      refuse(403, 'forbidden', 'The demo keeps no event log to export.'),
+      refuse(403, 'forbidden', 'The demo has no answers to download.'),
 
     // f19-retention. The demo account answered no delayed probe, so every rate is
     // `null`. That is the honest rehearsal: the card has to render "no evidence yet"

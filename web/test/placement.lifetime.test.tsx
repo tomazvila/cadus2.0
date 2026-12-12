@@ -71,7 +71,7 @@ describe('the Retry that proceeds', () => {
     await mount({ diag: stubDiag({ diagAnswer }) });
     await begin();
     await answer('5');
-    expect(toasts()[0].label).toBe('Retry');
+    expect(toasts()[0].label).toBe('Try again');
 
     // The probe on screen is the one the request named, and it is still unanswered: the
     // gate admits the Retry, and the retried reply paints the verdict.
@@ -88,7 +88,7 @@ describe('the payload shapes', () => {
     expect(progressCount()).toBe('Question 1 of up to 40');
   });
 
-  it('names a topic record by its id when it carries no name, and no topic as Topic', async () => {
+  it('names a topic record with no name as Topic, never by its id, and no topic as Topic', async () => {
     await mount({
       diag: stubDiag({
         diagStart: async () => ({
@@ -97,7 +97,7 @@ describe('the payload shapes', () => {
       }),
     });
     await begin();
-    expect(document.querySelector('.topic-name')!.textContent).toBe('integers');
+    expect(document.querySelector('.topic-name')!.textContent).toBe('Topic');
     expect(probeText()).toContain('-7 + 12');
     expect(submitButton()).toBeTruthy();
   });

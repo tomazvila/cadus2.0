@@ -31,12 +31,12 @@ describe('integrated tasks in the production Session', () => {
     await mount({ api, plan: planOf({ ...MULTI, integrated_instruction_required: true }, delayed) });
     expect(screen.getByText('Combine work and capacity.')).toBeTruthy();
     expect(api.taskIntegrated).not.toHaveBeenCalled();
-    await click("Start practice ▸");
+    await click("Start practice");
     expect(api.taskIntegrated).toHaveBeenCalledExactlyOnceWith(MULTI.task_id);
     await click('Submit all my answers');
     await click('Continue');
     expect(api.taskIntegrated).toHaveBeenLastCalledWith('delayed');
-    expect(screen.getByText('Delayed mixed problem')).toBeTruthy();
+    expect(screen.queryByText('Delayed mixed problem')).toBeNull();
     expect(api.taskTeach).toHaveBeenCalledTimes(1);
   });
 
@@ -78,7 +78,7 @@ describe('integrated tasks in the production Session', () => {
     expect(api.taskIntegratedAnswer).toHaveBeenCalledTimes(1);
     expect(api.taskServe).not.toHaveBeenCalled();
     await act(async () => { receipt.release(gradeReply()); });
-    expect(screen.getByText('Answers')).toBeTruthy();
+    expect(screen.getByText('Result')).toBeTruthy();
     const next = screen.getByRole('button', { name: 'Continue' });
     await act(async () => { next.click(); next.click(); });
     expect(api.taskServe).toHaveBeenCalledExactlyOnceWith(REVIEW.task_id);

@@ -202,11 +202,14 @@ describe('the stylesheet contract', () => {
     expect(btn![1]).toContain('min-height: 44px');
   });
 
-  it('renders every technical readout in the mono face with tabular figures', () => {
-    const mono = /\.stat-value,[^{]*\{([^}]*)\}/.exec(body);
+  it('gives every count and stat value tabular figures, and the mono face to .timer and .mono only', () => {
+    const figures = /\.stat-value,[^{]*\{([^}]*)\}/.exec(body);
+    expect(figures).not.toBeNull();
+    expect(figures![1]).toContain('font-variant-numeric: tabular-nums');
+    expect(figures![1]).not.toContain('font-family');
+    const mono = /\n\.timer, \.mono\s*\{([^}]*)\}/.exec(body);
     expect(mono).not.toBeNull();
     expect(mono![1]).toContain('font-family: var(--mono)');
-    expect(mono![1]).toContain('font-variant-numeric: tabular-nums');
   });
 
   it('strips every animation and transition under prefers-reduced-motion', () => {

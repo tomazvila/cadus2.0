@@ -144,9 +144,9 @@ describe('the quiz', () => {
       throw rolled();
     });
     render(<QuizResults api={quizApi({ taskQuizResult })} taskId="q" onUnauthorized={vi.fn()} />);
-    await press('Review results');
+    await press('Show my results');
     expect(taskQuizResult).toHaveBeenCalledTimes(1);
-    expect(screen.getByRole('button', { name: 'Review results' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Show my results' })).toBeTruthy();
     expectOneNotice();
   });
 });

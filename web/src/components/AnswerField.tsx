@@ -49,7 +49,7 @@ export function inputHint(contract: AnswerContractHint | undefined): string {
   }
   if (/fraction/.test(form) || /fraction/.test(contract?.kind ?? '')) return 'Write a fraction like 3/4.';
   if (form === 'radical' || form === 'simplest_radical') {
-    return 'answers like 3/4, 2x+1, sqrt(2) or root(5, y) are fine';
+    return 'Type answers like 3/4, 2x+1, sqrt(2) or root(5, y).';
   }
   return '';
 }

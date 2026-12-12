@@ -22,11 +22,11 @@ describe('pending equivalence check', () => {
     </Feedback>);
     expect(document.querySelector('.feedback')!.className).toBe('feedback feedback-pending');
     expect(text()).toContain('Checking your answer…');
-    for (const gone of ['Not quite', 'Correct', 'nearly passable', 'points', 'Follow-up', 'lesson_fail', 'Working out', 'fresh problem', 'Next problem', 'Waiting for the check']) {
+    for (const gone of ['Not correct', 'Correct', 'nearly passable', 'points', 'Follow-up', 'lesson_fail', 'Working out', 'fresh problem', 'Next problem', 'Waiting for the check']) {
       expect(text()).not.toContain(gone);
     }
     expect(document.querySelector('.feedback-mark')).toBeNull();
-    const btn = screen.getByRole('button', { name: 'Continue →' });
+    const btn = screen.getByRole('button', { name: 'Continue' });
     expect(btn.hasAttribute('disabled')).toBe(false);
     expect(btn.getAttribute('aria-disabled')).toBeNull();
     expect(screen.getByRole('button', { name: 'Stop for now' })).toBeTruthy();
@@ -45,10 +45,10 @@ describe('pending equivalence check', () => {
       await act(async () => { await vi.advanceTimersByTimeAsync(EQUIVALENCE_POLL_MS + 10); });
       expect(document.querySelector('.feedback')!.className).toBe('feedback feedback-correct');
       expect(text()).toContain('Correct');
-      expect(text()).toContain('Your answer waited for a check. It is now marked correct, and your progress is updated.');
+      expect(text()).toContain('Your answer is now marked correct. Your progress is updated.');
       expect(document.querySelector('.chip-xp')).toBeNull();
       expect(document.querySelector('.chip-quality')).toBeNull();
-      for (const gone of ['Checking your answer', 'Mark wrong', 'Not quite', 'points', 'nearly passable', 'lesson_fail', 'Working out', 'Follow-up', 'Try again.']) {
+      for (const gone of ['Checking your answer', 'Mark wrong', 'Not correct', 'points', 'nearly passable', 'lesson_fail', 'Working out', 'Follow-up', 'Try again.']) {
         expect(text()).not.toContain(gone);
       }
     } finally { vi.useRealTimers(); }
@@ -63,7 +63,7 @@ describe('pending equivalence check', () => {
       render(<ProofAwareFeedback api={api} life={life} res={pendingRes()} hasNext onContinue={vi.fn()} onEnd={vi.fn()} />);
       await act(async () => { await vi.advanceTimersByTimeAsync(EQUIVALENCE_POLL_MS + 10); });
       expect(document.querySelector('.feedback')!.className).toBe('feedback feedback-incorrect');
-      expect(text()).toContain('Not quite');
+      expect(text()).toContain('Not correct');
       expect(text()).not.toContain('Not the same value');
       expect(text()).not.toContain('Checking your answer');
     } finally { vi.useRealTimers(); }
@@ -78,21 +78,22 @@ const landAfterPoll = async (verdict: EquivalencePoll['verdict'], res = pendingR
 };
 
 describe('equivalence steps and final statuses', () => {
-  it('renders the steps in order under the neutral panel', () => {
+  it('shows no step of the background run under the neutral panel', () => {
     const res = pendingRes();
     res.equivalence = { id: 'e1', status: 'pending', steps: [{ text: 'Reading your answer: `3, 4`' }, { text: 'Read as: degree 3, leading coefficient 4' }] };
     render(<Feedback res={res} hasNext onContinue={vi.fn()} onEnd={vi.fn()} />);
-    const items = [...document.querySelectorAll('.equivalence-steps li')].map((li) => li.textContent);
-    expect(items).toEqual(['Reading your answer: `3, 4`', 'Read as: degree 3, leading coefficient 4']);
+    expect(document.querySelector('.equivalence-steps')).toBeNull();
+    expect(text()).not.toContain('Reading your answer');
+    expect(text()).toContain('You can go on now.');
     expect(document.querySelector('.feedback')!.className).toBe('feedback feedback-pending');
   });
 
-  it('shows steps that arrive by poll while the check is still pending', async () => {
+  it('shows no step that arrives by poll while the check is still pending', async () => {
     vi.useFakeTimers();
     try {
       await landAfterPoll({ status: 'pending', steps: [{ text: 'Reading your answer' }] });
       expect(document.querySelector('.feedback')!.className).toBe('feedback feedback-pending');
-      expect(text()).toContain('Reading your answer');
+      expect(text()).not.toContain('Reading your answer');
     } finally { vi.useRealTimers(); }
   });
 
@@ -101,10 +102,10 @@ describe('equivalence steps and final statuses', () => {
     try {
       await landAfterPoll({ status: 'accepted', xp: 2, accepted_form: '3, 4' });
       expect(document.querySelector('.feedback')!.className).toBe('feedback feedback-correct');
-      expect(text()).toContain('Accepted. Shorter form: `3, 4`.');
+      expect(text()).toContain('Shorter form: 3, 4');
       expect(document.querySelector('.chip-xp')!.textContent).toBe('+2 points');
-      expect(screen.getByRole('button', { name: 'Continue →' })).toBeTruthy();
-      for (const gone of ['Not quite', 'Follow-up', 'lesson_fail', 'Checking']) expect(text()).not.toContain(gone);
+      expect(screen.getByRole('button', { name: 'Continue' })).toBeTruthy();
+      for (const gone of ['Not correct', 'Follow-up', 'lesson_fail', 'Checking']) expect(text()).not.toContain(gone);
     } finally { vi.useRealTimers(); }
   });
 
@@ -137,10 +138,10 @@ describe('equivalence steps and final statuses', () => {
     try {
       await landAfterPoll({ status: 'failed' });
       expect(document.querySelector('.feedback')!.className).toBe('feedback feedback-pending');
-      expect(text()).toContain('The check did not finish. This answer counts as pending, not wrong.');
-      expect(text()).not.toContain('Not quite');
+      expect(text()).toContain('The answer could not be marked. It does not count as wrong.');
+      expect(text()).not.toContain('Not correct');
       expect(document.querySelector('.feedback-mark')).toBeNull();
-      expect(screen.getByRole('button', { name: 'Next problem →' })).toBeTruthy();
+      expect(screen.getByRole('button', { name: 'Next problem' })).toBeTruthy();
     } finally { vi.useRealTimers(); }
   });
 
@@ -169,7 +170,7 @@ describe('moving on while the check is pending', () => {
       render(<ProofAwareFeedback api={api} life={createLifetime()} res={pendingRes()} hasNext onContinue={onContinue} onEnd={vi.fn()} />);
       await act(async () => { await vi.advanceTimersByTimeAsync(0); });
       const before = getEquivalence.mock.calls.length;
-      fireEvent.click(screen.getByRole('button', { name: 'Continue →' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
       expect(onContinue).toHaveBeenCalledTimes(1);
       const busy = screen.getByRole('button', { name: 'Moving on…' });
       expect(busy.hasAttribute('disabled')).toBe(false);
@@ -189,7 +190,7 @@ describe('moving on while the check is pending', () => {
       const api: ApiClient = { ...createDemoApi(), getEquivalence };
       render(<ProofAwareFeedback api={api} life={createLifetime()} res={pendingRes()} hasNext onContinue={vi.fn()} onEnd={vi.fn()} />);
       await act(async () => { await vi.advanceTimersByTimeAsync(0); });
-      fireEvent.click(screen.getByRole('button', { name: 'Continue →' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
       await act(async () => { release({ id: 'e1', attempt_id: 'a-1', verdict: { status: 'accepted' } }); await vi.advanceTimersByTimeAsync(0); });
       expect(document.querySelector('.feedback-correct')).toBeNull();
       expect(text()).not.toContain('Correct');
@@ -214,7 +215,7 @@ describe('moving on while the check is pending', () => {
     const onContinue = vi.fn();
     render(<ProofAwareFeedback api={createDemoApi()} life={createLifetime()} res={graded({ correct: true })} hasNext onContinue={onContinue} onEnd={vi.fn()} />);
     expect(text()).not.toContain('Mark wrong');
-    fireEvent.click(screen.getByRole('button', { name: 'Next problem →' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Next problem' }));
     expect(onContinue).toHaveBeenCalledTimes(1);
   });
 });
@@ -225,12 +226,13 @@ describe('follow-up rows', () => {
     expect(text()).toContain('This lesson comes back next time');
     expect(text()).not.toContain('lesson_fail');
   });
-  it('hides a row with no text and no targets, and names the targets of a known kind', () => {
+  it('hides a row of an unknown kind, and shows no topic slug for a known kind', () => {
     render(<Feedback res={graded({ correct: false, remediation: [
       { kind: 'mystery', targets: [] }, { kind: 'repeat_fail', targets: ['subtraction'] },
     ] })} hasNext onContinue={vi.fn()} onEnd={vi.fn()} />);
     expect(document.querySelectorAll('.remediation li')).toHaveLength(1);
-    expect(text()).toContain('Practice this skill again: subtraction');
+    expect(text()).toContain('Practice this skill again');
+    expect(text()).not.toContain('subtraction');
     expect(text()).not.toContain('mystery');
   });
 });
@@ -241,11 +243,11 @@ describe('a pending answer is not a miss (D-L6)', () => {
     render(<Feedback res={res} hasNext onContinue={vi.fn()} onEnd={vi.fn()} />);
     expect(document.querySelector('.solution')).toBeNull();
     expect(document.querySelector('.remediation')).toBeNull();
-    for (const gone of ['Not quite', 'Solution', 'wrong', 'Read the lesson page', 'sign_error']) {
+    for (const gone of ['Not correct', 'Solution', 'wrong', 'Read the lesson text', 'sign_error']) {
       expect(text()).not.toContain(gone);
     }
     expect(text()).toContain('Checking your answer…');
-    expect(screen.getByRole('button', { name: 'Continue →' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Continue' })).toBeTruthy();
   });
 
   it('shows the verdict with the solution and the lesson page button when the check refuses', async () => {
@@ -261,10 +263,10 @@ describe('a pending answer is not a miss (D-L6)', () => {
         onContinue={vi.fn()} onEnd={vi.fn()} onSettled={onSettled} />);
       await act(async () => { await vi.advanceTimersByTimeAsync(EQUIVALENCE_POLL_MS + 10); });
       expect(document.querySelector('.feedback')!.className).toBe('feedback feedback-incorrect');
-      expect(text()).toContain('Not quite');
+      expect(text()).toContain('Not correct');
       expect(text()).toContain('Add 8 and 5.5 to get 13.5.');
       expect(text()).not.toContain('Checking your answer');
-      expect(screen.getByRole('button', { name: 'Read the lesson page →' })).toBeTruthy();
+      expect(screen.getByRole('button', { name: 'Read the lesson text' })).toBeTruthy();
       expect(onSettled).toHaveBeenCalledTimes(1);
       const settled = onSettled.mock.calls[0]![0];
       expect(settled.teach_first).toEqual({ topic: 'addition', kp: 'kp1' });

@@ -23,7 +23,7 @@ import { useLifetime, type Lifetime } from '@/hooks/useLifetime';
 /** The poll interval, in milliseconds. A grading takes tens of seconds to minutes. */
 export const PROOF_POLL_MS = 3000;
 
-/** Past this, the panel says the check is slow and polls at the slow interval. */
+/** Past this, the panel says the result takes longer and polls at the slow interval. */
 export const PROOF_DEADLINE_MS = 10 * 60_000;
 
 /** The poll interval after the deadline. The panel never stops on its own: the job id
@@ -41,11 +41,10 @@ export type ProofState =
 /** The learner-facing lines of each state. */
 export const PROOF_TEXT = {
   pending:
-    'Being checked. This usually takes under a minute. Your proof is saved, and the result appears here. You can continue meanwhile.',
-  slow: 'The check is slow. Your proof is saved and will still be checked.',
-  failed: 'The automatic check could not grade this proof. Your proof is saved. A person will check it.',
-  capped:
-    "The limit of automatic proof checks for today is reached. Your proof is saved. A person will check it.",
+    'This usually takes under a minute. Your proof is saved, and the result appears here. You can continue meanwhile.',
+  slow: 'This takes longer than usual. Your proof is saved, and the result still appears here.',
+  failed: 'This proof could not be marked. Your proof is saved. If it shows in Your proofs on the dashboard, send it again from there.',
+  capped: 'Your proof is saved. No more proofs are marked today: the limit is 20 a day. If it shows in Your proofs on the dashboard, send it again tomorrow from there.',
   pass: 'This proof counts toward your progress.',
   needs_revision:
     'Revise the proof with the feedback below. Open it from Your proofs on the dashboard. The reference solution shows after a revision passes.',
@@ -152,6 +151,13 @@ export const PROOF_TITLE: Record<ProofState['status'], string> = {
   capped: 'Not marked',
 };
 
+/** The learner's words for one check. A quote that is not in the proof does not show. */
+function CheckEvidence({ check }: { check: ProofCheck }) {
+  if (check.evidence === 'not found') return <div className="proof-check-evidence muted">Not found in your proof.</div>;
+  if (check.quote_verified === false) return null;
+  return <div className="proof-check-evidence muted"><q>{check.evidence}</q></div>;
+}
+
 /** The grader's verdict, feedback, checks and the reference solution. */
 export function ProofResult({ state }: { state: ProofState }) {
   if (state.status !== 'pass' && state.status !== 'needs_revision') {
@@ -170,11 +176,7 @@ export function ProofResult({ state }: { state: ProofState }) {
                 <span className="proof-check-answer">{check.met ? 'Yes' : 'No'}</span>{' '}
                 <span className="proof-check-text">{check.text}</span>
                 {check.minor && !check.met ? <span className="muted"> (minor)</span> : null}
-                <div className="proof-check-evidence muted">
-                  {check.evidence === 'not found' ? 'Not found in your proof.' : <q>{check.evidence}</q>}
-                  {check.evidence !== 'not found' && check.quote_verified === false
-                    ? <span className="proof-check-unquoted"> (this quote is not in your proof)</span> : null}
-                </div>
+                <CheckEvidence check={check} />
               </li>
             ))}
           </ul>

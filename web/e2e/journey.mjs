@@ -52,7 +52,7 @@ async function main() {
 
   await page.getByRole('button', { name: 'Continue' }).click();
   await page.waitForSelector('.integrated-task', { timeout: 25000 });
-  await page.waitForSelector('text=Delayed mixed problem', { timeout: 25000 });
+  await page.waitForSelector('.integrated-task .topic-name', { timeout: 25000 });
   const delayedTitle = await run.text('.integrated-task .topic-name');
   if (delayedTitle === firstTitle) run.fail('the delayed assessment repeated the studied item');
   if ((await run.count('.teach-card')) !== 0) run.fail('the delayed assessment repeated instruction');
@@ -66,9 +66,10 @@ async function main() {
   await page.getByRole('button', { name: 'Continue' }).click();
   await page.waitForSelector('.summary-card', { timeout: 25000 });
   run.note('journey completed and session closed');
-  await page.getByRole('button', { name: 'Back to dashboard' }).click();
+  await page.getByRole('button', { name: 'Back to the dashboard' }).click();
   await page.waitForSelector('.view-dashboard .primary-action', { timeout: 25000 });
-  // The retention card loads with the dashboard, outside the quiet menu.
+  // The retention card is in the "More" fold of the dashboard.
+  await page.locator('.view-dashboard details.more-menu > summary').click();
   await page.waitForSelector('.view-dashboard .retention-table', { timeout: 25000 });
   const report = await run.text('.retention-card');
   if (!report.includes('7 days later') || !report.includes('100%')) {

@@ -81,7 +81,7 @@ describe('the lesson page after two misses in a row', () => {
     const api = stubApi({ taskAnswer: async () => second(), topicTeach });
     const view = await mount({ api, plan: planOf(REVIEW) });
     await submitAnswer('1');
-    await press('Read the lesson page →');
+    await press('Read the lesson text');
     expect(topicTeach).toHaveBeenCalledWith('fractions');
     expect(await screen.findByText('Divide both parts by the same factor.')).toBeTruthy();
     expect(screen.getByText('Next: a new problem on this skill.')).toBeTruthy();
@@ -99,7 +99,7 @@ describe('the lesson page after two misses in a row', () => {
     });
     const view = await mount({ api, plan: planOf(REVIEW) });
     await submitAnswer('1');
-    await press('Read the lesson page →');
+    await press('Read the lesson text');
     await screen.findByText('Divide both parts by the same factor.');
     taskServe.mockClear();
     await press('Continue');
@@ -115,7 +115,7 @@ describe('the lesson page after two misses in a row', () => {
     });
     const view = await mount({ api, plan: planOf(REVIEW) });
     await submitAnswer('1');
-    await press('Read the lesson page →');
+    await press('Read the lesson text');
     expect(await screen.findByText('There is no lesson text for this skill yet.')).toBeTruthy();
     await press('Continue');
     expect(screen.queryByText('There is no lesson text for this skill yet.')).toBeNull();
@@ -133,7 +133,7 @@ describe('the lesson page after two misses in a row', () => {
     });
     const view = await mount({ api, plan: planOf(REVIEW) });
     await submitAnswer('1');
-    await press('Read the lesson page →');
+    await press('Read the lesson text');
     expect(await screen.findByText('Next: one question on a skill that this one builds on.')).toBeTruthy();
     view.unmount();
   });

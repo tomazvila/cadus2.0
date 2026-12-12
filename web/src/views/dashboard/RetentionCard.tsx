@@ -1,7 +1,7 @@
 /**
  * The retention card of unit f19 (D-F11): what the delayed probes answered.
  *
- * It stands on the main dashboard and loads by itself, once per mount. It reads ONE
+ * It stands in the "More" fold of the dashboard and loads by itself, once per mount. It reads ONE
  * route, `GET /api/report/retention?scope=probes`, which answers from the cached learner
  * model and reads no event row, so the automatic load costs one projection. It decides
  * nothing: every number on the screen is a number the service reported. It adds no
@@ -16,9 +16,6 @@
  *   3. THE PROVENANCE IS ON THE CARD. Assisted and repeated answers are printed
  *      beside the rate they are excluded from, so no reader takes a familiarity
  *      effect for recall.
- *
- * The policy line prints the version and whether real delayed outcomes calibrated
- * it (D-F12). The shipped answer is "uncalibrated", and the card says so.
  */
 import { useEffect, useState } from 'react';
 import { LoadingBlock } from '@/components/primitives';
@@ -34,7 +31,7 @@ export interface RetentionCardProps {
 
 /** The label of one delay row. */
 function delayLabel(row: RetentionRow): string {
-  return row.delay_days === 0 ? 'Every delay' : `${row.delay_days} days later`;
+  return row.delay_days === 0 ? 'All delays' : `${row.delay_days} days later`;
 }
 
 /** The rate as text, with "no answer yet" for a rate the service left null. */
@@ -109,7 +106,7 @@ export function RetentionCard({ api, call }: RetentionCardProps) {
     <div className="retention-card">
       <h3>What you still remember after some days</h3>
       <p className="muted small">
-        Problems from earlier lessons, asked again after a delay, when they were new to you. The rate is how many you answered right.
+        Problems from earlier lessons, asked again after a delay, when they were new to you.
       </p>
       <table className="retention-table">
         <thead>
@@ -129,18 +126,16 @@ export function RetentionCard({ api, call }: RetentionCardProps) {
         </tbody>
       </table>
       <p className="muted small">
-        {policy.calibrated ? '' : 'This measure is new and not yet checked against long-term results. '}
-        A rate needs {policy.min_sample} answers.
+        A share shows after {policy.min_sample} answers.
       </p>
       <p className="muted small">
-        Starting questions: {placement.failed_confirmation.length} topic(s) missed when asked again,{' '}
+        Starting questions: {placement.failed_confirmation.length} {placement.failed_confirmation.length === 1 ? 'topic' : 'topics'} missed when asked again,{' '}
         {placement.awaiting_confirmation.length} still to be asked again.
       </p>
       {integrated ? (
         <p className="muted small">
           Mixed problems: {integrated.served} given, {integrated.passed} passed,{' '}
-          {integrated.failed} failed, {integrated.inconclusive} without a decision,{' '}
-          {integrated.open} still open · pass rate {rateText(integrated.pass_rate)}.
+          {integrated.failed} failed · share passed {rateText(integrated.pass_rate)}.
         </p>
       ) : null}
     </div>

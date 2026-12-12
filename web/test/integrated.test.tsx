@@ -109,17 +109,14 @@ describe('the integrated task screen', () => {
   it('keeps the verdicts apart from the reasoning, and says the prose is not graded', async () => {
     mount();
     await press('Submit all my answers');
-    expect(screen.getByText('Answers')).toBeTruthy();
+    expect(screen.getByText('Result')).toBeTruthy();
     expect(screen.getByText('1 of 2 steps, and the final answer is correct.')).toBeTruthy();
     expect(screen.getAllByText('correct').length).toBeGreaterThan(0);
     expect(screen.getByText('not correct')).toBeTruthy();
     expect(screen.getByText('after a hint')).toBeTruthy();
     expect(screen.getByText('7 nurses clear the window; 6 leave 12 patients unseen.')).toBeTruthy();
-    expect(
-      screen.getByText(
-        'Your reasoning is not marked. It changes none of the results above.',
-      ),
-    ).toBeTruthy();
+    expect(screen.getByText('Your reasoning')).toBeTruthy();
+    expect(screen.queryByText('Your reasoning is not marked. It changes none of the results above.')).toBeNull();
     expect(screen.getByText('I counted the work first.')).toBeTruthy();
   });
 

@@ -2,34 +2,29 @@
 
 /* The nav groups the brand and the Map button; the user cluster still pushes to the end. */
 .topbar-nav { display: flex; align-items: center; gap: 0.6rem; flex: 1; min-width: 0; }
-.topbar-glyph { flex: 0 0 auto; vertical-align: -3px; margin-right: 0.3rem; }
 .topbar-link { display: inline-flex; align-items: center; }
 
 /* Error toasts sit under the sticky top bar. */
 .toasts.toasts-top { bottom: auto; top: 4.25rem; }
 
-/* The sign-in heading: a plain heading, not an instrument readout. */
-.auth-mode {
-  font-family: inherit; text-transform: none; letter-spacing: 0;
-  font-size: 1.15rem; font-weight: 650; color: var(--text); margin: 0.2rem 0 0.4rem;
-}
+/* The sign-in heading: a plain heading in the text face and the text color. */
+.auth-mode { font-size: 1.15rem; font-weight: 650; color: var(--text); margin: 0.2rem 0 0.4rem; }
 .auth-mode::first-letter { text-transform: uppercase; }
 
 /* Space before every field label after the first. */
 .auth-input + .auth-label { margin-top: 1rem; }
 
 /* A phone: the four items of the bar stay on one line each. At 390 px "My reports" and
-   "Log out" broke into two lines and the bar grew to 92 px. */
+   "Sign out" broke into two lines and the bar grew to 92 px. */
 @media (max-width: 480px) {
   .topbar-nav { gap: 0.15rem; }
   .topbar-nav .brand { padding-left: 0.35rem; padding-right: 0.45rem; gap: 0.4rem; }
   .topbar-nav .topbar-link { padding-left: 0.45rem; padding-right: 0.45rem; white-space: nowrap; }
   .topbar-nav .logout-btn { padding-left: 0.55rem; padding-right: 0.55rem; white-space: nowrap; }
 }
-/* The narrowest phones (320 px): the Map button keeps its word and drops its glyph. */
+/* The narrowest phones (320 px): less padding at the sides of the bar and of its buttons. */
 @media (max-width: 360px) {
   header.topbar { padding-left: max(0.5rem, env(safe-area-inset-left)); padding-right: max(0.5rem, env(safe-area-inset-right)); }
-  .topbar-nav .topbar-glyph { display: none; }
   .topbar-nav .topbar-link, .topbar-nav .logout-btn { padding-left: 0.35rem; padding-right: 0.35rem; }
 }
 

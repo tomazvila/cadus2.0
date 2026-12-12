@@ -99,12 +99,12 @@ async function main() {
     null,
     { timeout: 30000 },
   );
-  run.note(`real curriculum map · ${await run.text('.map-readout')}`);
+  run.note('real curriculum map painted');
   await run.snap('map');
   // The real curriculum is 1090 topics, and their layout runs on the main thread. Playwright
   // clicks only a STABLE element, so the control row has to settle first; the default
   // 30-second budget is not always enough for that layout on a loaded box.
-  await page.getByRole('button', { name: 'Back to dashboard' }).click({ timeout: 90000 });
+  await page.getByRole('button', { name: 'Back to the dashboard', exact: true }).click({ timeout: 90000 });
   // Wait for the dashboard's CONTENT, never for its shell. `GET /api/status` is a round
   // trip over the whole curriculum, and `.view-dashboard` matches the spinner too: a read
   // taken here decides which dashboard is on screen from an empty one. Two of the four
@@ -122,13 +122,13 @@ async function main() {
     await page.locator('.onboard-card .btn-hero').click();
   } else {
     await page.locator('.more-menu summary').click();
-    const placement = page.getByRole('button', { name: 'Starting questions again' });
+    const placement = page.getByRole('button', { name: 'Answer the starting questions again' });
     await placement.waitFor({ state: 'visible', timeout: 10000 });
     await placement.click();
   }
   await page.waitForSelector('.view-diagnostic', { timeout: 25000 });
   run.note(onboard ? 'dashboard: onboarding (unplaced)' : 'dashboard: everyday (placed)');
-  await page.getByRole('button', { name: 'Start the questions' }).click();
+  await page.getByRole('button', { name: 'Answer the starting questions', exact: true }).click();
   await page.waitForSelector('.view-diagnostic .intro-error, .view-diagnostic .answer-input, .view-diagnostic .answer-editor', {
     timeout: 30000,
   });

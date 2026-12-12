@@ -58,18 +58,18 @@ const cells = (label: string) => {
 };
 
 describe('the retention card', () => {
-  it('loads once with the dashboard, outside the quiet menu, in the probes scope', async () => {
+  it('loads once with the dashboard, inside the quiet menu, in the probes scope', async () => {
     const getRetentionReport = await load(report([row(7)]));
     expect(getRetentionReport).toHaveBeenCalledTimes(1);
     expect(getRetentionReport).toHaveBeenCalledWith('probes');
     expect(screen.queryByRole('button', { name: 'Load the report' })).toBeNull();
-    expect(screen.getByRole('table').closest('details')).toBeNull();
+    expect(screen.getByRole('table').closest('details')?.className).toBe('more-menu');
   });
 
   it('marks every delay below the sample size as too few to read yet', async () => {
     await load(report([row(7), row(30), row(90)]));
     expect(cells('30 days later')[0]).toBe('no answer yet · too few to read yet (0 of 20)');
-    expect(cells('Every delay')[0]).toContain('too few to read yet');
+    expect(cells('All delays')[0]).toContain('too few to read yet');
   });
 
   it('prints "no answer yet" for a delay with no probe, and never a zero', async () => {
@@ -123,24 +123,26 @@ describe('the retention card', () => {
     expect(seven[3]).toBe('answered with a hint, not counted: 1 · repeated problems, not counted: 1');
   });
 
-  it('names the policy version, the placement error, and the integrated tasks', async () => {
+  it('names the sample size, the placement error, and the mixed problems, with no line about the measure itself', async () => {
     await load(report([row(7)]));
-    expect(screen.getByText(/This measure is new and not yet checked against long-term results\./)).toBeTruthy();
-    expect(screen.getByText(/1 topic\(s\) missed when asked again/)).toBeTruthy();
+    expect(screen.queryByText(/not yet checked against long-term results/)).toBeNull();
+    expect(screen.getByText('A share shows after 20 answers.')).toBeTruthy();
+    expect(screen.getByText(/1 topic missed when asked again/)).toBeTruthy();
     expect(screen.getByText(/3 given, 1 passed/)).toBeTruthy();
-    expect(screen.getByText(/pass rate 50%/)).toBeTruthy();
+    expect(screen.getByText(/share passed 50%/)).toBeTruthy();
+    expect(screen.queryByText(/without a decision|still open/)).toBeNull();
   });
 
   it('leaves out the integrated line when the probes scope answers none', async () => {
     await load({ ...report([row(7)]), integrated: null });
     expect(screen.queryByText(/Integrated tasks/)).toBeNull();
-    expect(screen.getByText(/1 topic\(s\) missed when asked again/)).toBeTruthy();
+    expect(screen.getByText(/1 topic missed when asked again/)).toBeTruthy();
   });
 
   it('words the card in plain terms a learner can read', async () => {
     await load(report([row(7)]));
     expect(screen.getByRole('heading', { name: 'What you still remember after some days' })).toBeTruthy();
-    expect(screen.getByText('Problems from earlier lessons, asked again after a delay, when they were new to you. The rate is how many you answered right.')).toBeTruthy();
+    expect(screen.getByText('Problems from earlier lessons, asked again after a delay, when they were new to you.')).toBeTruthy();
     expect(screen.getByText('Not counted')).toBeTruthy();
     const text = document.querySelector('.retention-card')!.textContent ?? '';
     for (const word of ['probe', 'digest', 'uncalibrated', 'Provenance', 'never saw']) expect(text).not.toContain(word);

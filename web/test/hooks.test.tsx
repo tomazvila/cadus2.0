@@ -38,7 +38,7 @@ describe('useCall: the Retry gate', () => {
 
     await result.current(fn, (v: string) => { seen.push(v); }, { retryGate });
 
-    expect(toasts()[0].label).toBe('Retry');
+    expect(toasts()[0].label).toBe('Try again');
     fireToastAction(toasts()[0].id);
     expect(retryGate).toHaveBeenCalledTimes(1);
 
@@ -93,7 +93,7 @@ describe('useCall: the Retry gate', () => {
     await waitFor(() => { expect(fn).toHaveBeenCalledTimes(2); });
     await waitFor(() => { expect(onFail).toHaveBeenCalledTimes(2); });
     // The retry failed too, so a fresh Retry stands, with the same gate behind it.
-    expect(toasts()[0].label).toBe('Retry');
+    expect(toasts()[0].label).toBe('Try again');
   });
 
   it('leaves a call with no gate exactly as it was, so no view has to opt in', async () => {

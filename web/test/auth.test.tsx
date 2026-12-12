@@ -80,7 +80,7 @@ describe('the sign-in card', () => {
     type('Password', 'hunter2hunter2');
     press('Sign in');
 
-    expect(await alertText()).toBe('Too many attempts. Please wait a minute, then try again.');
+    expect(await alertText()).toBe('Too many attempts. Wait, then try again.');
     expect(toastStore.getSnapshot()).toEqual([]);
   });
 
@@ -181,7 +181,7 @@ describe('sign-up', () => {
     expect(signup).not.toHaveBeenCalled();
   });
 
-  it('renders weak_password from the service verbatim', async () => {
+  it('renders weak_password as its own line, not the service text', async () => {
     const signup = vi.fn(async () => {
       throw new ApiError(400, 'weak_password', 'That password is in a breach list.');
     });
@@ -191,7 +191,7 @@ describe('sign-up', () => {
     type('Password', 'password1234');
     press('Create account');
 
-    expect(await alertText()).toBe('That password is in a breach list.');
+    expect(await alertText()).toBe('Use a password of 8 to 256 characters.');
   });
 });
 
@@ -244,16 +244,16 @@ describe('the message map', () => {
   it.each([
     ['invalid_credentials', 'The sign-in did not work. Check the email and password, then try again.'],
     ['invalid_token', 'That link is invalid or has expired. Request a new one below.'],
-    ['rate_limited', 'Too many attempts. Please wait a minute, then try again.'],
+    ['rate_limited', 'Too many attempts. Wait, then try again.'],
   ])('maps %s to its own line', (code, line) => {
     expect(messageFor(new ApiError(401, code, 'raw server text'))).toBe(line);
   });
 
-  it('falls back to the service message for a code it does not know', () => {
+  it('shows the plain line, never the service message, for a code it does not know', () => {
     expect(messageFor(new ApiError(500, 'teapot', 'The service is a teapot.'))).toBe(
-      'The service is a teapot.',
+      'The request did not finish.',
     );
-    expect(messageFor(null)).toBe('Something went wrong. Please try again.');
+    expect(messageFor(null)).toBe('The request did not finish.');
   });
 
   it('titles a provider id for its button', () => {

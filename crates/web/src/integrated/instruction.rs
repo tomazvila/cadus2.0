@@ -14,7 +14,7 @@ pub(super) fn check(content: &Content, task: &Task, scratch: &WebState) -> Resul
         return Err(ApiError::new(
             StatusCode::CONFLICT,
             "instruction_required",
-            "Read the worked example before starting this integrated problem.",
+            "Read the worked example before you start this mixed problem.",
         ));
     }
     Ok(())

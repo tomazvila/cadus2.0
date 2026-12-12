@@ -25,12 +25,12 @@ describe('the fields', () => {
   it('spells nothing for the learner, and names each password box for its card', () => {
     mount(<Auth api={stub()} onSignedIn={vi.fn()} />);
     expect(field('Email').getAttribute('spellcheck')).toBe('false');
-    expect(field('Password').placeholder).toBe('Password');
+    expect(field('Password').placeholder).toBe('');
     expect(field('Password').autocomplete).toBe('current-password');
     expect(screen.getByText('New here?')).toBeTruthy();
 
     press('Create an account');
-    expect(field('Password').placeholder).toBe('Choose a password');
+    expect(field('Password').placeholder).toBe('');
     expect(field('Password').autocomplete).toBe('new-password');
     expect(screen.getByText('Already have an account?')).toBeTruthy();
   });

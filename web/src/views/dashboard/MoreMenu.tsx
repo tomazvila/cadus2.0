@@ -4,6 +4,7 @@ import type { Call } from '@/hooks/useCall';
 import type { ApiClient, JourneyCourse, PlanTask, QuizRound, XpState } from '@/api/types';
 import { GoalControl } from './GoalControl';
 import { QuizRoundControl } from './QuizRoundControl';
+import { RetentionCard } from './RetentionCard';
 
 export interface MoreMenuProps {
   api: ApiClient;
@@ -26,7 +27,7 @@ export function MoreMenu({
 }: MoreMenuProps) {
   return (
     <details className="more-menu">
-      <summary>More: goal, map, proofs, quiz, data</summary>
+      <summary>More: goal, map, proofs, quiz, results, data</summary>
       <div className="more-actions">
         <button type="button" className="btn" onClick={onMap}>
           Map
@@ -35,7 +36,7 @@ export function MoreMenu({
           Your proofs
         </button>
         <button type="button" className="btn" onClick={onDiagnostic}>
-          Starting questions again
+          Answer the starting questions again
         </button>
       </div>
       <QuizRoundControl
@@ -45,8 +46,10 @@ export function MoreMenu({
         examSets={courses.find((course) => course.current)?.exam_sets}
         onStarted={onQuizRound}
       />
-      <h3 className="more-heading">Your daily goal</h3>
+      <h3 className="more-heading">{`Your daily goal: ${goal} points`}</h3>
       <GoalControl api={api} call={call} goal={goal} onSaved={onGoalSaved} />
+      {/* f19-retention: the delayed-probe report (D-F11). */}
+      <RetentionCard api={api} call={call} />
       <h3 className="more-heading">Your account</h3>
       <div className="more-actions">
         <button
@@ -63,12 +66,9 @@ export function MoreMenu({
           disabled={busy.is('export')}
           onClick={() => busy.run('export', exportData)}
         >
-          Download my data
+          Download all my answers
         </button>
       </div>
-      <p className="muted small more-caption">
-        Download my data saves a file with every answer you have given.
-      </p>
     </details>
   );
 }

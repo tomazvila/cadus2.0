@@ -265,7 +265,7 @@ export function Diagnostic({ diag, reportApi, demo, onUnauthorized, onExit }: Di
     <section className="view-diagnostic" key={question.problem_id}>
       <div className="task-header">
         <div className="task-meta">
-          <Chip className="chip-accent">starting questions</Chip>
+          <Chip className="chip-accent">Starting questions</Chip>
           <span className="topic-name"><MathName>{topicName(question.topic)}</MathName></span>
         </div>
         <div className="task-right">
@@ -295,7 +295,6 @@ export function Diagnostic({ diag, reportApi, demo, onUnauthorized, onExit }: Di
           <button
             type="button"
             className={`btn btn-ghost${phase === 'submitting' ? ' is-busy' : ''}`}
-            title="Records an honest skip (counts as incorrect, so no guessing)"
             disabled={locked}
             onClick={() => send('', true)}
           >
@@ -311,7 +310,7 @@ export function Diagnostic({ diag, reportApi, demo, onUnauthorized, onExit }: Di
           </button>
         </div>
 
-        <p className="muted small">Not sure? Press I do not know instead of guessing.</p>
+        <p className="muted small">If you do not know, press I do not know. A guess can place you too high.</p>
 
         {reportApi && !result ? <QuestionReport key={`served:${question.problem_id}`} api={reportApi} hideResult context={{
           task_id: 'diag', problem_id: question.problem_id, report_kind: 'served',

@@ -412,7 +412,7 @@ export function Session({
     // A new day started while the learner typed (D-S7): the answer is graded in the closed
     // session, and the `next` problem belongs to it too. Drop it and load the plan of today.
     if (res?.rolled_over) {
-      toast(res.rolled_over_notice ?? 'A new day started. Your answer is graded. The plan of today loads next.', { kind: 'info' });
+      toast(res.rolled_over_notice ?? "A new day started. Your answer is marked. Today's plan loads now.", { kind: 'info' });
       setResult(null);
       rolledOver.current();
       return;
@@ -554,7 +554,6 @@ export function Session({
 
   if (integrated) {
     return <section className="view-session">
-      <p hidden={!session.task.integrated_assessment}>Delayed mixed problem</p>
       <Integrated key={session.task.task_id} api={api} reportApi={api} taskId={session.task.task_id}
         onExit={onExit}
         problem={integrated} onUnauthorized={demo ? undefined : onUnauthorized}

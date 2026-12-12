@@ -1,7 +1,7 @@
 /**
  * The one primary action of the dashboard (W-C2), chosen by the state of the plan.
  *
- *   work scheduled      "Continue studying", with the line that names the work;
+ *   work scheduled      "Continue studying"; the Today card names the work;
  *   nothing, lessons in the retry wait: the line names the lesson and the time it opens;
  *   nothing, next course "Start <course>", with the diagnostic beside it (W-C3);
  *   nothing, last course the diagnostic IS the primary action (W-C3).
@@ -16,7 +16,7 @@ import { daysBetweenIn } from '@/lib/zone';
 import type { Busy } from '@/hooks/useBusy';
 import type { JourneyCourse, StatusResponse } from '@/api/types';
 
-/** The pieces of "Up next: …", in the order the core reports them. */
+/** The pieces of "Up next: …", in the order the core reports them. Used only when the Today card lists no set. */
 function upNext(status: StatusResponse): string[] {
   const due = num(status.due_reviews);
   const frontier = num(status.frontier);
@@ -24,7 +24,7 @@ function upNext(status: StatusResponse): string[] {
   if (due) bits.push(`${due} review${due === 1 ? '' : 's'}`);
   if (frontier) bits.push(`${frontier} new lesson${frontier === 1 ? '' : 's'}`);
   if (status.quiz_due) bits.push('a quiz');
-  if (status.drill_due) bits.push('a drill');
+  if (status.drill_due) bits.push('speed practice');
   return bits;
 }
 
@@ -42,7 +42,7 @@ export function lastStudied(status: StatusResponse, now: Date = new Date()): str
   const days = daysSince(status.last_active_at, now, status.timezone);
   if (days === null) return '';
   const when = days === 0 ? 'today' : days === 1 ? 'yesterday' : `${days} days ago`;
-  return `Last studied: ${topic.name ?? topic.id}, ${when}.`;
+  return topic.name ? `Last studied: ${topic.name}, ${when}.` : `Last studied: ${when}.`;
 }
 
 /** "About 25 minutes" from the summed task budgets, or an empty text when none carries one. */
@@ -74,14 +74,16 @@ export function PrimaryAction({
   status, work, busy, startSession, enroll, onDiagnostic,
 }: PrimaryActionProps) {
   if (work) {
-    const bits = upNext(status);
+    // The plan of the day shows one time: in the Today card when it lists a set, here if not.
+    const bits = status.today?.set.length ? [] : upNext(status);
     const unfinished = status.session_open ? status.plan_preview?.first_topic : null;
     const sub = [
-      unfinished ? `Unfinished: ${unfinished.name ?? unfinished.id}.` : '',
-      bits.length ? `Up next: ${bits.join(' · ')}.` : 'Practice is ready.',
+      unfinished?.name ? `Unfinished: ${unfinished.name}.` : '',
+      bits.length ? `Up next: ${bits.join(' · ')}.` : '',
       lastStudied(status),
     ].filter(Boolean).join(' ');
-    const minutes = aboutMinutes(status);
+    // The Today card gives the time for each item, so the total shows only without that list.
+    const minutes = status.today?.set.length ? '' : aboutMinutes(status);
     return (
       <div className="primary-action">
         <button
@@ -90,9 +92,9 @@ export function PrimaryAction({
           disabled={busy.is('session')}
           onClick={() => busy.run('session', startSession)}
         >
-          <span aria-hidden="true">▶</span> Continue studying
+          Continue studying
         </button>
-        <p className="muted primary-sub"><MathName>{sub}</MathName></p>
+        {sub ? <p className="muted primary-sub"><MathName>{sub}</MathName></p> : null}
         {minutes ? <p className="muted primary-sub">{minutes}</p> : null}
       </div>
     );
@@ -105,7 +107,7 @@ export function PrimaryAction({
         <MathName>
           {status.frontier_wait
             ? frontierWaitText(status.frontier_wait, undefined, status.timezone)
-            : 'You are all caught up. Nice work.'}
+            : 'Nothing is due now.'}
         </MathName>
       </p>
       {nextCourse ? (
@@ -116,27 +118,21 @@ export function PrimaryAction({
             disabled={busy.is('enroll')}
             onClick={() => busy.run('enroll', () => enroll(nextCourse))}
           >
-            {`Start ${nextCourse.name} `}
-            <span aria-hidden="true">▸</span>
+            {`Start ${nextCourse.name}`}
           </button>
           {/* W-C3: the diagnostic stays in the open, beside the primary — never
               only inside the closed disclosure below. */}
           <button type="button" className="btn btn-ghost" onClick={onDiagnostic}>
-            Re-check where you are
+            Answer the starting questions again
           </button>
         </>
       ) : (
         // W-C3, the empty plan with nowhere else to go: the diagnostic IS the
         // primary action. A screen that ends here with prose alone is the dead end
         // this invariant exists to forbid.
-        <>
-          <button type="button" className="btn btn-primary btn-hero" onClick={onDiagnostic}>
-            Re-check where you are <span aria-hidden="true">▸</span>
-          </button>
-          <p className="muted primary-sub">
-            A few short questions find what to learn next.
-          </p>
-        </>
+        <button type="button" className="btn btn-primary btn-hero" onClick={onDiagnostic}>
+          Answer the starting questions again
+        </button>
       )}
     </div>
   );

@@ -7,7 +7,7 @@
  * into placement.
  *
  * Hard Rule 2: `correct` is mathematical correctness only. Partial credit lives in
- * `work_quality`, and this panel shows both and derives neither from the other. Hard Rule
+ * `work_quality`, which is a stored field and never a label on this panel. Hard Rule
  * 3: `remediation` is rendered as the core sent it, in the core's order.
  *
  * D-F2 adds the third state, "Not marked". The checker reached no verdict, so the panel
@@ -25,7 +25,7 @@ import { Chip, Cross, Question, Tick } from '@/components/primitives';
 import { MathBlock } from '@/components/MathBlock';
 import { signed } from '@/lib/format';
 import { isUngraded } from '@/api/types';
-import type { AnswerResponse, ApiClient, AttemptOutcome, EquivalencePoll, EquivalenceStep, Remediation, ReworkResponse } from '@/api/types';
+import type { AnswerResponse, ApiClient, AttemptOutcome, EquivalencePoll, Remediation, ReworkResponse } from '@/api/types';
 import type { Lifetime } from '@/hooks/useLifetime';
 import { PROOF_TITLE, ProofResult, useProofGrading, useSeen, type ProofState } from './ProofGrading';
 
@@ -42,7 +42,7 @@ const MOOD: Record<AttemptOutcome, string> = {
 /** The heading of each outcome. No wording here calls an ungraded answer wrong. */
 const TITLE: Record<AttemptOutcome, string> = {
   correct: 'Correct',
-  incorrect: 'Not quite',
+  incorrect: 'Not correct',
   ungraded: 'Not marked',
 };
 
@@ -83,7 +83,7 @@ export interface FeedbackProps {
 
 export function Feedback(props: FeedbackProps) {
   const status = props.res.equivalence?.status;
-  if (status === 'pending') return <CheckingFeedback {...props} steps={props.res.equivalence?.steps} />;
+  if (status === 'pending') return <CheckingFeedback {...props} />;
   if (status === 'failed') return <UnfinishedFeedback {...props} />;
   return <GradedFeedback {...props} />;
 }
@@ -105,7 +105,6 @@ function GradedFeedback({
   if (res.report_corrected) return <CorrectedFeedback res={res} onContinue={onRefresh ?? onContinue}
     onEnd={onEnd} continueRef={continueRef} />;
   const ungraded = isUngraded(res);
-  const accepted = res.equivalence?.status === 'accepted';
   const rows = remediationLines(res.remediation);
   const head = headOf(res, ungraded ? proof ?? null : null, hintsUsed);
   return (
@@ -114,7 +113,7 @@ function GradedFeedback({
         <span className="feedback-mark">{head.mark}</span>
         <span className="feedback-title">{head.title}</span>
         {/* An ungraded attempt earned no tier and no XP, so neither chip appears. */}
-        <HeadChips res={res} hidden={ungraded} accepted={accepted} afterHint={head.afterHint} />
+        <HeadChips res={res} hidden={ungraded} />
       </div>
 
       {revealTopic ? <p className="feedback-topic muted"><MathName>{`Topic: ${revealTopic}`}</MathName></p> : null}
@@ -122,14 +121,6 @@ function GradedFeedback({
       <TaskStatusLines res={res} />
       {head.proof ? <ProofResult state={head.proof} /> : <Reason reason={res.reason} shown={notationHint(res) === null} />}
       <NotationHint text={notationHint(res)} />
-
-      {/* Verbatim, never re-interpreted: the checker owns the vocabulary (trap T3). */}
-      {res.error_tags.length ? (
-        <div className="error-tags">
-          <span className="error-tags-label">Kind of mistake:</span>
-          {res.error_tags.map((tag) => <Chip key={tag} className="chip-tag">{tag}</Chip>)}
-        </div>
-      ) : null}
 
       {res.solution ? (
         <div className="solution">
@@ -139,7 +130,7 @@ function GradedFeedback({
       ) : null}
 
       {/* D-TR1: after a miss, the lesson text of the topic opens in one press. */}
-      <ReadLesson miss={res.outcome === 'incorrect'} topic={lessonTopic} onRead={onRead} />
+      <ReadLesson miss={res.outcome === 'incorrect' && !res.teach_first} topic={lessonTopic} onRead={onRead} />
 
       {/* Amendment K (note 114): a refused answer is also checked in the
           background; the model's one-line reason rides beside the solution. */}
@@ -173,7 +164,12 @@ function GradedFeedback({
   );
 }
 
-/** D-TR1: after a miss, the button that opens the lesson text of the topic. */
+/**
+ * D-TR1: after a miss, the button that opens the lesson text of the topic.
+ *
+ * The task header names the topic, so the label does not repeat it. After two misses in a
+ * row the forward button opens the lesson text, and this button does not show.
+ */
 function ReadLesson({ miss, topic, onRead }: {
   miss: boolean;
   topic: FeedbackProps['lessonTopic'];
@@ -182,7 +178,7 @@ function ReadLesson({ miss, topic, onRead }: {
   if (!miss || !topic || !onRead) return null;
   return (
     <button type="button" className="btn btn-ghost read-lesson" onClick={() => { onRead(topic.id); }}>
-      <MathName>{`Read the lesson: ${topic.name ?? topic.id}`}</MathName>
+      Read the lesson text
     </button>
   );
 }
@@ -194,12 +190,13 @@ function EnterNote() {
 
 /** The label of the forward button. A corrected attempt always reads "Continue". */
 function continueLabel(res: AnswerResponse, hasNext: boolean): string {
-  if (res.equivalence?.status === 'accepted') return 'Continue →';
+  if (res.equivalence?.status === 'accepted') return 'Continue';
   // D-L5: after two misses in a row the next screen is the lesson page of the point.
-  if (res.teach_first) return 'Read the lesson page →';
-  if (res.feedback_blocked) return 'Get a fresh problem →';
-  if (res.feedback_practice) return 'Try a fresh problem →';
-  return hasNext ? 'Next problem →' : 'Continue →';
+  if (res.teach_first) return 'Read the lesson text';
+  // No fresh problem exists for this skill, so the label promises none.
+  if (res.feedback_blocked) return 'Continue';
+  if (res.feedback_practice) return 'Try a fresh problem';
+  return hasNext ? 'Next problem' : 'Continue';
 }
 
 /** The lines of an answer the background check accepted. */
@@ -208,8 +205,8 @@ function AcceptedLines({ res }: { res: AnswerResponse }) {
   const form = res.equivalence.accepted_form;
   return (
     <>
-      <p role="status"><strong>Your answer waited for a check. It is now marked correct, and your progress is updated.</strong></p>
-      {form ? <p role="status">{`Accepted. Shorter form: \`${form}\`.`}</p> : null}
+      <p role="status"><strong>Your answer is now marked correct. Your progress is updated.</strong></p>
+      {form ? <p role="status">{`Shorter form: ${form}`}</p> : null}
     </>
   );
 }
@@ -228,24 +225,10 @@ function CheckerLine({ text }: { text: string | null }) {
   return text ? <p className="feedback-reason muted">{text}</p> : null;
 }
 
-/**
- * The quality and XP chips.
- *
- * The quality chip belongs to a correct verdict. A red verdict never carries a pass-level
- * badge, so it shows the XP figure alone, and the badge follows the final verdict when a
- * background check flips the reply. An ungraded or re-graded reply earned no figures of its
- * own.
- */
-function HeadChips({ res, hidden, accepted, afterHint }: { res: AnswerResponse; hidden: boolean; accepted: boolean; afterHint: boolean }) {
-  if (hidden) return null;
-  // A corrected attempt shows the XP it earned and no quality chip left from the first pass.
-  if (accepted) return res.xp != null ? <Chip className="chip-xp">{`${signed(res.xp)} points`}</Chip> : null;
-  return (
-    <>
-      {res.outcome === 'correct' && !afterHint ? <Chip className="chip-quality">{String(res.work_quality).replace(/_/g, ' ')}</Chip> : null}
-      {res.xp != null ? <Chip className="chip-xp">{`${signed(res.xp)} points`}</Chip> : null}
-    </>
-  );
+/** The points chip. An ungraded reply earned no points, so it shows no chip. */
+function HeadChips({ res, hidden }: { res: AnswerResponse; hidden: boolean }) {
+  if (hidden || res.xp == null) return null;
+  return <Chip className="chip-xp">{`${signed(res.xp)} points`}</Chip>;
 }
 
 /** The learner text of each remediation kind the service can send. */
@@ -257,14 +240,16 @@ const REMEDIATION_TEXT: Record<string, string> = {
   confirm_failed: 'A fresh question will check this skill again',
 };
 
-/** The follow-up lines of one reply. A row with no text and no targets shows nothing. */
+/**
+ * The follow-up lines of one reply. A row of a kind with no learner text shows nothing.
+ *
+ * `targets` holds topic slugs, and the reply carries no topic names, so no target shows.
+ */
 export function remediationLines(rows: Remediation[]): string[] {
   const lines: string[] = [];
   for (const r of rows) {
     const text = REMEDIATION_TEXT[r.kind] ?? (r.kind.startsWith('review_confirmation') ? 'A fresh question will confirm this skill' : '');
-    const targets = r.targets.join(', ');
-    const line = text && targets ? `${text}: ${targets}` : text || targets;
-    if (line) lines.push(line);
+    if (text) lines.push(text);
   }
   return lines;
 }
@@ -368,7 +353,7 @@ function useEquivalence(api: ApiClient, life: Lifetime, res: AnswerResponse, sto
  * The button is never disabled while the check runs. After one press it shows a busy label
  * and takes no second press, so one click moves on once.
  */
-function CheckingFeedback({ continueRef, steps, onContinue, onEnd }: Pick<FeedbackProps, 'continueRef' | 'onContinue' | 'onEnd'> & { steps: EquivalenceStep[] | undefined }) {
+function CheckingFeedback({ continueRef, onContinue, onEnd }: Pick<FeedbackProps, 'continueRef' | 'onContinue' | 'onEnd'>) {
   const [moving, setMoving] = useState(false);
   const press = () => {
     if (moving) return;
@@ -378,15 +363,10 @@ function CheckingFeedback({ continueRef, steps, onContinue, onEnd }: Pick<Feedba
   return (
     <div className="feedback feedback-pending" role="status">
       <div className="feedback-head"><span className="feedback-title">Checking your answer…</span></div>
-      <p>The check runs in the background. You can move on now.</p>
-      {steps?.length ? (
-        <ol className="equivalence-steps">
-          {steps.map((step, i) => <li key={`${i}-${step.text}`}>{step.text}</li>)}
-        </ol>
-      ) : null}
+      <p>You can go on now. If you stay, the result shows on this page.</p>
       <div className="actions">
         <button ref={continueRef} type="button" className="btn btn-primary" aria-busy={moving} onClick={press}>
-          {moving ? 'Moving on…' : 'Continue →'}
+          {moving ? 'Moving on…' : 'Continue'}
         </button>
         <button type="button" className="btn btn-ghost" onClick={onEnd}>Stop for now</button>
       </div>
@@ -397,19 +377,14 @@ function CheckingFeedback({ continueRef, steps, onContinue, onEnd }: Pick<Feedba
 }
 
 /** The neutral panel of an answer whose background check ended without a verdict. */
-function UnfinishedFeedback({ res, hasNext, onContinue, onEnd, continueRef }: FeedbackProps) {
+function UnfinishedFeedback({ hasNext, onContinue, onEnd, continueRef }: FeedbackProps) {
   return (
     <div className="feedback feedback-pending">
-      <div className="feedback-head"><span className="feedback-title">Not marked</span></div>
-      <p role="status">The check did not finish. This answer counts as pending, not wrong.</p>
-      {res.equivalence?.steps?.length ? (
-        <ol className="equivalence-steps">
-          {res.equivalence.steps.map((step, i) => <li key={`${i}-${step.text}`}>{step.text}</li>)}
-        </ol>
-      ) : null}
+      <div className="feedback-head"><span className="feedback-title">{TITLE.ungraded}</span></div>
+      <p role="status">The answer could not be marked. It does not count as wrong.</p>
       <div className="actions">
         <button ref={continueRef} type="button" className="btn btn-primary" onClick={onContinue}>
-          {hasNext ? 'Next problem →' : 'Continue →'}
+          {hasNext ? 'Next problem' : 'Continue'}
         </button>
         <button type="button" className="btn btn-ghost" onClick={onEnd}>Stop for now</button>
       </div>
@@ -447,7 +422,7 @@ function TaskStatusLines({ res }: { res: AnswerResponse }) {
   return (
     <>
       {res.feedback_blocked ? <p role="status">Fresh practice is unavailable for this skill. Your answer is saved.</p> : null}
-      {res.task_status === 'task_failed' && res.correct ? <p>Correct. Keep practising this skill: the lesson passes after two right in a row.</p> : null}
+      {res.task_status === 'task_failed' && res.correct ? <p>Keep practicing this skill: the lesson passes after two right answers in a row.</p> : null}
       {res.task_status === 'task_failed' && !res.correct && res.feedback_practice ? (
         <p role="status">The lesson did not pass this time. It comes back next time. Practice a fresh question now.</p>
       ) : null}
@@ -525,7 +500,7 @@ export function Rework({ res }: { res: ReworkResponse }) {
   return (
     <div className="feedback feedback-rework">
       <div className="feedback-head">
-        <span className="feedback-title">Make it stick</span>
+        <span className="feedback-title">Solve it again without a hint</span>
       </div>
       <MathBlock className="feedback-text">{String(res.re_solve)}</MathBlock>
       <div className="solution">
@@ -539,10 +514,10 @@ export function Rework({ res }: { res: ReworkResponse }) {
 function CorrectedFeedback({ res, onContinue, onEnd, continueRef }: Pick<FeedbackProps, 'res' | 'onContinue' | 'onEnd' | 'continueRef'>) {
   return <div className="feedback feedback-correct">
     <div className="feedback-head"><span className="feedback-mark"><Tick /></span><span className="feedback-title">Correct</span></div>
-    <p role="status">Grade corrected after verification.</p>
+    <p role="status">Your report was right. This answer is now marked correct.</p>
     {res.solution ? <div className="solution"><div className="solution-label">Solution</div><MathBlock className="solution-text">{res.solution}</MathBlock></div> : null}
     <div className="actions">
-      <button ref={continueRef} type="button" className="btn btn-primary" onClick={onContinue}>Continue →</button>
+      <button ref={continueRef} type="button" className="btn btn-primary" onClick={onContinue}>Continue</button>
       <button type="button" className="btn btn-ghost" onClick={onEnd}>Stop for now</button>
     </div>
     <EnterNote />

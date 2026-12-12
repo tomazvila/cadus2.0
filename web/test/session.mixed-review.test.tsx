@@ -63,7 +63,7 @@ describe('the mixed review block', () => {
     expect(taskServe).toHaveBeenCalledTimes(1);
     expect(taskServe.mock.calls[0]).toEqual(['t-review']);
     expect(topicName()).toBe('Mixed review');
-    expect(progressCount()).toBe('1 / 6 · 5 left');
+    expect(progressCount()).toBe('Question 1 of 6');
     expect(screen.queryByText('Decimals')).toBeNull();
 
     await submitAnswer('1');
@@ -71,7 +71,7 @@ describe('the mixed review block', () => {
     expect(screen.getByText('Topic: Decimals')).toBeTruthy();
 
     // The grade handed on to the first review: shown at once, with no second serve.
-    expect(await clickNext()).toBe('2 / 6 · 4 left');
+    expect(await clickNext()).toBe('Question 2 of 6');
     expect(taskServe).toHaveBeenCalledTimes(1);
     expect(screen.queryByText(/Topic:/)).toBeNull();
 
@@ -81,7 +81,7 @@ describe('the mixed review block', () => {
 
     // The block handed back no next problem: both reviews are finished, and the loop
     // moves to the lesson after them without serving either review again.
-    await press('Continue →');
+    await press('Continue');
     await waitFor(() => expect(taskTeach).toHaveBeenCalledTimes(1));
     expect(taskTeach.mock.calls[0]).toEqual(['t-lesson']);
     expect(taskServe).toHaveBeenCalledTimes(1);
@@ -90,14 +90,14 @@ describe('the mixed review block', () => {
   it('a lone review keeps its own count', async () => {
     await mount();
     expect(topicName()).toBe('Review');
-    expect(progressCount()).toBe('1 / 3 · 2 left');
+    expect(progressCount()).toBe('Question 1 of 3');
   });
 
   it('a review served with no total shows no count, so a one-question probe looks the same', async () => {
     // The service sends no per-task total for a review (D-F11).
     await mount({ api: stubApi({ taskServe: async () => P(1, { total: null }) }) });
     expect(topicName()).toBe('Review');
-    expect(progressCount()).toBe('Review');
+    expect(document.querySelector('.progress-count')).toBeNull();
   });
 
   it('a drill served with no total still shows its question number', async () => {

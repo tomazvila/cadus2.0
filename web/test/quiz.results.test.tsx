@@ -20,12 +20,12 @@ it('reveals only on request and hides originals for fresh practice while preserv
   });
   render(<QuizResults api={api} taskId="quiz" onUnauthorized={vi.fn()} />);
   expect(taskQuizResult).not.toHaveBeenCalled();
-  await act(async () => { fireEvent.click(screen.getByText('Review results')); });
+  await act(async () => { fireEvent.click(screen.getByText('Show my results')); });
   expect(screen.getByText('Original worked solution')).toBeTruthy();
   expect(screen.getByText('50% of marked answers right · 5 points')).toBeTruthy();
   await act(async () => { fireEvent.click(screen.getByText('Practice the skills you missed')); });
   expect(screen.queryByText('Original worked solution')).toBeNull();
-  await act(async () => { fireEvent.click(screen.getByText('Start fresh practice')); });
+  await act(async () => { fireEvent.click(screen.getByText('Try a fresh problem')); });
   expect(screen.getByText('Fresh independent question')).toBeTruthy();
   fireEvent.change(screen.getByRole('textbox'), { target: { value: '47' } });
   await act(async () => { fireEvent.click(screen.getByText('Submit')); });
@@ -35,8 +35,8 @@ it('reveals only on request and hides originals for fresh practice while preserv
 describe('practice recovery', () => {
   it('resumes without revealing the old solution or arming a quiz clock', () => {
     render(<QuizResults api={stubApi()} taskId="quiz" onUnauthorized={vi.fn()} resumePractice />);
-    expect(screen.getByText('Start fresh practice')).toBeTruthy();
-    expect(screen.queryByText('Review results')).toBeNull();
+    expect(screen.getByText('Try a fresh problem')).toBeTruthy();
+    expect(screen.queryByText('Show my results')).toBeNull();
     expect(document.querySelector('.timer')).toBeNull();
   });
 });
@@ -45,7 +45,7 @@ describe('the round name', () => {
   const show = async (round: QuizResultResponse['round']) => {
     const taskQuizResult = vi.fn<ApiClient['taskQuizResult']>().mockResolvedValue({ ...result, round });
     render(<QuizResults api={stubApi({ taskQuizResult })} taskId="quiz" onUnauthorized={vi.fn()} />);
-    await act(async () => { fireEvent.click(screen.getByText('Review results')); });
+    await act(async () => { fireEvent.click(screen.getByText('Show my results')); });
   };
 
   it('names the count and the course of a round', async () => {

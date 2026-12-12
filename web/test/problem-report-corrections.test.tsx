@@ -34,13 +34,13 @@ describe('committed report corrections', () => {
     await submitAnswer('3');
     await click('Report this question');
     await click('Send report');
-    expect(screen.getByText('Not quite')).toBeTruthy();
+    expect(screen.getByText('Not correct')).toBeTruthy();
     await act(async () => { pending.release(corrected); });
     expect(screen.getByText('Correct')).toBeTruthy();
-    expect(screen.queryByText('Not quite')).toBeNull();
+    expect(screen.queryByText('Not correct')).toBeNull();
     expect(screen.queryByText('nearly passable')).toBeNull();
-    expect(screen.getByText('Grade corrected after verification.')).toBeTruthy();
-    await click('Continue →');
+    expect(screen.getByText('Your report was right. This answer is now marked correct.')).toBeTruthy();
+    await click('Continue');
     expect(navigation.onExit).toHaveBeenCalledTimes(1);
   });
 
@@ -52,7 +52,7 @@ describe('committed report corrections', () => {
       answers: [{ ...initial.answers[0], correct: true, outcome: 'correct' }] });
     api.taskReport = vi.fn().mockResolvedValue(corrected);
     render(<QuizResults api={api} taskId="quiz" onUnauthorized={vi.fn()} />);
-    await click('Review results');
+    await click('Show my results');
     await click('Report this question');
     await click('Send report');
     expect(api.taskQuizResult).toHaveBeenCalledTimes(2);
@@ -70,7 +70,7 @@ describe('committed report corrections', () => {
       diagAnswer: async () => ({ correct: false, next_probe: { problem_id: 'd2', text: 'Next placement question' } }),
       diagFinish: vi.fn(),
     }} />);
-    await click('Start the questions');
+    await click('Answer the starting questions');
     fireEvent.change(screen.getByLabelText('Answer'), { target: { value: '3' } });
     await click('Submit');
     // The served question and the answered one both carry the label: the answered one is last.

@@ -13,8 +13,6 @@ import { EMPTY_PLAN, ONE_COURSE, mount, status, stubApi } from './helpers/dashbo
 import type { EnrollResponse, QuizRoundResponse, SessionStartResponse } from '@/api/types';
 
 const button = (name: string) => screen.getByRole('button', { name }) as HTMLButtonElement;
-const stat = (label: string) =>
-  Array.from(document.querySelectorAll('.stat')).find((s) => s.querySelector('.stat-label')?.textContent === label)!;
 
 // The demo status carries the fixed finish day 2026-11-04, and the card dashes a day
 // in the past, so the clock of these tests stands still on 2026-09-15 (only Date is faked;
@@ -38,36 +36,43 @@ describe('hasScheduledWork', () => {
 });
 
 describe('the status card', () => {
-  it('warns on the due count only while something is due, and dashes an unknown ETA', async () => {
+  it('shows the finish day as plain text, with no tile and no warning color, and nothing for an unknown ETA', async () => {
     const first = await mount();
-    expect(stat('due now').className).toBe('stat warn');
-    expect(stat('finish by').querySelector('.stat-value')!.textContent).toBe('Nov 4');
+    expect(document.querySelectorAll('.stat')).toHaveLength(0);
+    expect(document.querySelector('.status-card .warn, .status-card .accent')).toBeNull();
+    expect(screen.getByText('Finish by: Nov 4')).toBeTruthy();
     first.unmount();
     cleanup();
 
     await mount({ api: stubApi({ getStatus: async () => status({ due_reviews: 0, velocity: { ...status().velocity, eta: null } }) }) });
-    expect(stat('due now').className).toBe('stat');
-    expect(stat('finish by').querySelector('.stat-value')!.textContent).toBe('—');
+    expect(screen.queryByText(/Finish by/)).toBeNull();
+    expect(document.querySelector('.status-card')!.textContent).not.toContain('—');
   });
 
-  it('shows the not-marked tile only while an ungraded attempt waits, and explains it on hover', async () => {
-    // D-F2: nothing waits, so the learner reads the same six tiles as before.
+  it('shows the streak one time: in the streak note, or as a plain figure when no note shows', async () => {
     const first = await mount();
-    expect(stat('not marked')).toBeUndefined();
+    expect(screen.getByText('28 more points today keep your streak at 3 days.')).toBeTruthy();
+    expect(screen.queryByText(/Day streak/)).toBeNull();
+    first.unmount();
+    cleanup();
+
+    await mount({ api: stubApi({ getStatus: async () => status({ xp: { ...status().xp, today: 40 } }) }) });
+    expect(screen.getByText('Day streak: 3')).toBeTruthy();
+    expect(screen.queryByText(/keep your streak/)).toBeNull();
+  });
+
+  it('shows the not-marked line only while an ungraded attempt waits, one time, with the count', async () => {
+    // D-F2: nothing waits, so the card says nothing about it.
+    const first = await mount();
+    expect(screen.queryByText(/not marked/)).toBeNull();
     first.unmount();
     cleanup();
 
     await mount({ api: stubApi({ getStatus: async () => status({ ungraded: 2 }) }) });
-    const tile = stat('not marked');
-    expect(tile.querySelector('.stat-value')!.textContent).toBe('2');
-    expect(tile.className).toBe('stat warn');
-    // H-2 (ISSUES.md), retold as a tooltip: every tile explains itself on hover, and
-    // the not-marked tile carries the whole story — what happened, what it scored,
-    // and the human way out. The prose paragraph under the grid is gone.
-    const said = tile.getAttribute('title') ?? '';
-    expect(said).toContain('could not read');
-    expect(said).toContain('Nothing was scored');
-    expect(said).toContain('person can still mark them by hand');
+    // One line carries the count, the cause and the effect on the score. No tile repeats it.
+    expect(screen.getAllByText(/not marked/)).toHaveLength(1);
+    expect(screen.getByText('2 answers are not marked: they could not be read. Nothing was scored for or against you.')).toBeTruthy();
+    expect(document.querySelectorAll('.stat')).toHaveLength(0);
   });
 
   it('dashes an ETA the observed pace cannot honestly carry', async () => {
@@ -172,9 +177,9 @@ describe('the quiet menu', () => {
     const start = held<SessionStartResponse>();
     await mount({ api: stubApi({ sessionStart: () => start.promise }) });
     await openMenu();
-    await userEvent.click(button('Continue'));
-    expect(button('Continue').disabled).toBe(true);
-    expect(button('Download my data').disabled).toBe(false);
+    await userEvent.click(button('Open the quiz'));
+    expect(button('Open the quiz').disabled).toBe(true);
+    expect(button('Download all my answers').disabled).toBe(false);
     expect(button('Switch course').disabled).toBe(false);
     await act(async () => { start.release(await createDemoApi().sessionStart()); });
   });
@@ -185,7 +190,7 @@ describe('the quiet menu', () => {
     await userEvent.click(button('Switch course'));
     expect(button('Switch course').className).toBe('btn is-busy');
     expect(button('Switch course').disabled).toBe(true);
-    expect(button('Download my data').disabled).toBe(false);
+    expect(button('Download all my answers').disabled).toBe(false);
     // The picker names the current course as such, and offers it to nobody.
     const current = within(screen.getByRole('dialog')).getByRole('button', { name: 'Foundations · current' });
     expect(current.hasAttribute('disabled')).toBe(true);
@@ -204,20 +209,20 @@ describe('the quiet menu', () => {
     const download = held<void>();
     await mount({ api: stubApi({ downloadExport: () => download.promise }) });
     await openMenu();
-    await userEvent.click(button('Download my data'));
-    expect(button('Download my data').className).toBe('btn is-busy');
-    expect(button('Download my data').disabled).toBe(true);
-    expect(button('Continue').disabled).toBe(false);
+    await userEvent.click(button('Download all my answers'));
+    expect(button('Download all my answers').className).toBe('btn is-busy');
+    expect(button('Download all my answers').disabled).toBe(true);
+    expect(button('Open the quiz').disabled).toBe(false);
     await act(async () => { download.release(undefined); });
-    expect(button('Download my data').className).toBe('btn');
+    expect(button('Download all my answers').className).toBe('btn');
   });
 
   it('toasts a bare export refusal as the generic line', async () => {
     await mount({ api: stubApi({ downloadExport: async () => { throw null; } }) });
     await openMenu();
-    await userEvent.click(button('Download my data'));
+    await userEvent.click(button('Download all my answers'));
     await waitFor(() => expect(toastStore.getSnapshot().map((t) => [t.message, t.kind])).toEqual([
-      ['Could not export your data. Try again in a minute.', 'error'],
+      ['The download did not start. Try again in a minute.', 'error'],
     ]));
   });
 
@@ -225,7 +230,7 @@ describe('the quiet menu', () => {
     const round = held<QuizRoundResponse>();
     const view = await mount({ api: stubApi({ startQuizRound: () => round.promise }) });
     await openMenu();
-    await userEvent.click(button('Continue'));
+    await userEvent.click(button('Open the quiz'));
     view.unmount();
     await act(async () => { round.release(await createDemoApi().startQuizRound(10, 'all')); });
     expect(view.onQuiz).not.toHaveBeenCalled();

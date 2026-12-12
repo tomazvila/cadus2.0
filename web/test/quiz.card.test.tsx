@@ -72,7 +72,7 @@ describe('the quiz card', () => {
       .mockResolvedValue(Q(2, { total: null }));
     await mount({ api: stubApi({ taskServe }) });
     await submitAnswer('7');
-    expect(document.querySelector('.progress-count')!.textContent).toBe('2 / 3');
+    expect(document.querySelector('.progress-count')!.textContent).toBe('Question 2 of 3');
   });
 
   it('lets go of the clock when the quiz is over', async () => {

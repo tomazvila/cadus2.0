@@ -1,7 +1,29 @@
 import { useEffect, useRef, useState } from 'react';
+import { ApiError } from '@/api';
 import type { ApiClient, ProblemReportReceipt, ProblemReportSubmission, ReportConcern, SubmittedProblemContext } from '@/api/types';
 
 const active = (receipt: ProblemReportReceipt) => receipt.status === 'queued' || receipt.status === 'running';
+
+/** The line of a refused report, for the codes whose cause the learner can act on. */
+const REPORT_REFUSALS: Record<string, string> = {
+  rate_limited: 'You reached the limit for reports. Send this report later.',
+  report_too_large: 'This question is too long to report here. The report was not sent.',
+};
+
+/**
+ * The line of a failed report request. A network failure keeps the line the API client wrote.
+ * A refusal in `REPORT_REFUSALS` gets its line. Every other failure gets `fallback`, and the
+ * service message goes to the console for the operator.
+ */
+function reportFailureLine(failure: ApiError | null, fallback: string): string {
+  if (failure) {
+    if (failure.status === 0) return failure.message;
+    const line = failure.code === undefined ? undefined : REPORT_REFUSALS[failure.code];
+    if (line) return line;
+    console.error(`request failed: ${failure.status} ${failure.code}: ${failure.message}`);
+  }
+  return fallback;
+}
 
 /** One independent report request, with cancellation and idempotent transport retries. */
 export type ProblemReportApi = Pick<ApiClient, 'taskReport' | 'getProblemReport'>;
@@ -100,7 +122,7 @@ export function useProblemReport(api: ProblemReportApi | null, initialContext?: 
       if (request.signal.aborted) return;
       controller.current = null;
       setBusy(false);
-      setError(failure instanceof Error ? failure.message : 'Report status could not be loaded.');
+      setError(reportFailureLine(failure instanceof ApiError ? failure : null, 'The report status did not load.'));
     }
   }
 
@@ -135,7 +157,7 @@ export function useProblemReport(api: ProblemReportApi | null, initialContext?: 
       if (request.signal.aborted) return;
       controller.current = null;
       setBusy(false);
-      setError(failure instanceof Error ? failure.message : 'The report could not be submitted.');
+      setError(reportFailureLine(failure instanceof ApiError ? failure : null, 'The report was not sent.'));
     }
   }
 

@@ -52,7 +52,7 @@ describe('your proofs', () => {
     const area = screen.getByLabelText('Your proof') as HTMLTextAreaElement;
     expect(area.value).toBe('n is even so n squared is even.');
     await act(async () => { fireEvent.change(area, { target: { value: 'Let n = 2k.' } }); });
-    await act(async () => { fireEvent.click(screen.getByRole('button', { name: /Revise and send again/ })); });
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: /Send my revised proof/ })); });
     expect(reviseProof).toHaveBeenCalledWith('job-1', 'Let n = 2k.');
     await waitFor(() => expect(screen.getByText('Revision 1')).toBeTruthy());
   });

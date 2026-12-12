@@ -46,30 +46,38 @@ describe('the dashboard', () => {
     await view;
 
     expect(screen.getByRole('heading', { name: '12 / 40 points today' })).toBeTruthy();
-    expect(screen.getByText('Foundations · 18% complete')).toBeTruthy();
+    // The course name shows one time, in the course path, and the percent only in the fold.
+    expect(screen.queryByText(/% complete/)).toBeNull();
+    expect(screen.queryByText(/points to go/)).toBeNull();
     expect(screen.queryByText('Loading your dashboard…')).toBeNull();
   });
 
   it('renders the counters of the frozen status contract, and nothing derived', async () => {
     await mount();
-    const stats = document.querySelectorAll('.stat');
-    const read = (label: string) =>
-      Array.from(stats).find((s) => s.querySelector('.stat-label')!.textContent === label)!
-        .querySelector('.stat-value')!.textContent;
-
-    expect(read('day streak')).toBe('3');
-    expect(read('due now')).toBe('2');
-    expect(read('review soon')).toBe('1');
-    expect(read('new topics')).toBe('4');
-    expect(read('course')).toBe('18%');
-    expect(read('finish by')).toBe('Nov 4');
+    // No boxed number tile is on the dashboard. Each figure is one plain line.
+    expect(document.querySelectorAll('.stat')).toHaveLength(0);
+    const card = document.querySelector('.status-card')!.textContent ?? '';
+    expect(card).toContain('28 more points today keep your streak at 3 days.');
+    expect(card).toContain('Finish by: Nov 4');
+    expect(card).toContain('Review soon: 1.');
+    expect(card).toContain('Course: 18%.');
+    // The Today card lists the work, so no tile and no line repeats the counts.
+    expect(card).not.toContain('due now');
+    expect(card).not.toContain('new topics');
+    expect(card).not.toContain('Day streak');
     // 12 of 40 is 30 percent of the daily goal.
     expect(document.querySelector('.ring-label strong')!.textContent).toBe('30%');
   });
 
-  it('names the scheduled work in one line, in the order the core reports it', async () => {
-    await mount({ api: stubApi({ getStatus: async () => status({ quiz_due: true }) }) });
+  it('names the scheduled work in one line, in the order the core reports it, when no Today card lists it', async () => {
+    await mount({ api: stubApi({ getStatus: async () => status({ quiz_due: true, today: null }) }) });
     expect(screen.getByText('Up next: 2 reviews · 4 new lessons · a quiz.')).toBeTruthy();
+  });
+
+  it('shows the plan of the day one time: the Today card lists it, and no "Up next" line repeats it', async () => {
+    await mount({ api: stubApi({ getStatus: async () => status({ quiz_due: true }) }) });
+    expect(screen.getByText('Lesson · Fractions · about 15 minutes')).toBeTruthy();
+    expect(screen.queryByText(/Up next/)).toBeNull();
   });
 
   it('counts a nearly-due review as work, so the plan is not empty', () => {
@@ -82,19 +90,19 @@ describe('the dashboard', () => {
   it('W-C2: exactly one primary button while work is scheduled', async () => {
     await mount();
     expect(primaries().length).toBe(1);
-    expect(primaries()[0].textContent).toBe('▶ Continue studying');
+    expect(primaries()[0].textContent).toBe('Continue studying');
   });
 
   it('W-C2: exactly one primary button on an unplaced account', async () => {
     await mount({ api: stubApi({ getStatus: async () => status({ placed: false }) }) });
     expect(primaries().length).toBe(1);
-    expect(primaries()[0].textContent).toBe('Start the questions ▸');
+    expect(primaries()[0].textContent).toBe('Answer the starting questions');
   });
 
   it('W-C2: exactly one primary button on an empty plan, with a next course', async () => {
     await mount({ api: stubApi({ getStatus: async () => status(EMPTY_PLAN) }) });
     expect(primaries().length).toBe(1);
-    expect(primaries()[0].textContent).toBe('Start Proofs ▸');
+    expect(primaries()[0].textContent).toBe('Start Proofs');
   });
 
   it('W-C2: exactly one primary button on an empty plan and the last course', async () => {
@@ -102,7 +110,7 @@ describe('the dashboard', () => {
       api: stubApi({ getStatus: async () => status({ ...EMPTY_PLAN, courses: ONE_COURSE }) }),
     });
     expect(primaries().length).toBe(1);
-    expect(primaries()[0].textContent).toBe('Re-check where you are ▸');
+    expect(primaries()[0].textContent).toBe('Answer the starting questions again');
   });
 
   it('W-C2: opening the quiet menu adds no second primary', async () => {
@@ -117,11 +125,11 @@ describe('the dashboard', () => {
     const view = await mount({
       api: stubApi({ getStatus: async () => status({ ...EMPTY_PLAN, courses: ONE_COURSE }) }),
     });
-    expect(screen.getByText('You are all caught up. Nice work.')).toBeTruthy();
+    expect(screen.getByText('Nothing is due now.')).toBeTruthy();
 
     // In the open, not inside the quiet disclosure: the learner must not open a menu to
     // find the one thing left to do.
-    expect(await pressInTheOpen('Re-check where you are', view.onDiagnostic))
+    expect(await pressInTheOpen('Answer the starting questions again', view.onDiagnostic))
       .toEqual({ insideDetails: false, calls: 1 });
   });
 
@@ -137,13 +145,13 @@ describe('the dashboard', () => {
       }),
     });
     expect(screen.getByText(/^Fractions opens again .*\. A lesson with too many misses waits one day\.$/)).toBeTruthy();
-    expect(screen.queryByText('You are all caught up. Nice work.')).toBeNull();
+    expect(screen.queryByText('Nothing is due now.')).toBeNull();
     expect(screen.queryByRole('button', { name: /Continue studying/ })).toBeNull();
   });
 
   it('W-C3: an empty plan with a next course still offers the diagnostic beside it', async () => {
     const view = await mount({ api: stubApi({ getStatus: async () => status(EMPTY_PLAN) }) });
-    expect(await pressInTheOpen('Re-check where you are', view.onDiagnostic))
+    expect(await pressInTheOpen('Answer the starting questions again', view.onDiagnostic))
       .toEqual({ insideDetails: false, calls: 1 });
   });
 
@@ -153,7 +161,7 @@ describe('the dashboard', () => {
     });
     // One action only. A wall of buttons here asks the learner to plan the placement.
     expect(document.querySelectorAll('.view-dashboard button').length).toBe(1);
-    expect(await pressInTheOpen('Start the questions', view.onDiagnostic))
+    expect(await pressInTheOpen('Answer the starting questions', view.onDiagnostic))
       .toEqual({ insideDetails: false, calls: 1 });
   });
 
@@ -171,7 +179,7 @@ describe('the dashboard', () => {
     vi.stubGlobal('fetch', fetchMock);
 
     await mount({ api: stubApi({ downloadExport: realApi.downloadExport }) });
-    await pressInMenu('Download my data');
+    await pressInMenu('Download all my answers');
 
     await waitFor(() => expect(downloads.length).toBe(1));
     expect(fetchMock).toHaveBeenCalledTimes(1);
@@ -193,13 +201,13 @@ describe('the dashboard', () => {
 
   it('DEP-3: a refused export toasts and writes no file', async () => {
     const failing = async () => {
-      throw new ApiError(403, 'forbidden', 'The demo keeps no event log to export.');
+      throw new ApiError(403, 'forbidden', 'The demo has no answers to download.');
     };
     await mount({ api: stubApi({ downloadExport: failing }) });
-    await pressInMenu('Download my data');
+    await pressInMenu('Download all my answers');
 
     await waitFor(() => expect(toastStore.getSnapshot().length).toBe(1));
-    expect(toastStore.getSnapshot()[0].message).toBe('The demo keeps no event log to export.');
+    expect(toastStore.getSnapshot()[0].message).toBe('The demo has no answers to download.');
     expect(downloads.length).toBe(0);
   });
 
@@ -252,7 +260,7 @@ describe('the dashboard', () => {
     const round = await demo.startQuizRound(10, 'course');
     const startQuizRound = vi.fn(async () => round);
     const view = await mount({ api: stubApi({ startQuizRound }) });
-    await pressInMenu('Continue');
+    await pressInMenu('Open the quiz');
 
     await waitFor(() => expect(view.onQuiz).toHaveBeenCalledTimes(1));
     // The whole task: the quiz clock reads `time_budget_secs` of the task.
@@ -264,7 +272,7 @@ describe('the dashboard', () => {
     const message = 'You can try another quiz tomorrow at 18:35 UTC. A quiz under 80% waits 24 hours.';
     const startQuizRound = vi.fn(async () => { throw new ApiError(409, 'quiz_retake_wait', message); });
     const view = await mount({ api: stubApi({ startQuizRound }) });
-    await pressInMenu('Continue');
+    await pressInMenu('Open the quiz');
 
     await waitFor(() => expect(toastStore.getSnapshot().length).toBe(1));
     expect(toastStore.getSnapshot()[0].message).toBe(message);
@@ -330,7 +338,7 @@ describe('the reading fold of the dashboard (D-RL1)', () => {
       where: 'https://example.org/primer', note: 'Short pages with examples.',
     }];
     await mount({ api: stubApi({ getStatus: () => Promise.resolve(status({ course: { id: 'foundations', name: 'Foundations', reading } })) }) });
-    expect(screen.getByText('Read more about this course')).toBeTruthy();
+    expect(screen.getByText('Books and texts for this course')).toBeTruthy();
     expect((document.querySelector('.reading-fold') as HTMLDetailsElement).open).toBe(false);
     expect(primaries().length).toBe(1);
   });

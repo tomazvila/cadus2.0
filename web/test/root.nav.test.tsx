@@ -33,14 +33,14 @@ describe('the shell navigation', () => {
     await screen.findByRole('button', { name: /Continue studying/ });
   });
 
-  it('hides Map and Log out while a lesson is on screen', async () => {
+  it('hides Map and Sign out while a lesson is on screen', async () => {
     render(
       <Root api={{ ...createDemoApi(), demo: false }} initialUser={USER} initialView={{ name: 'session' }} />,
       { container: view() },
     );
     await waitFor(() => expect(document.title).toBe('Lesson - Cadus'));
     expect(screen.queryByRole('button', { name: 'Map' })).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Log out' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Sign out' })).toBeNull();
     expect(topbar().querySelector('.brand')).not.toBeNull();
   });
 

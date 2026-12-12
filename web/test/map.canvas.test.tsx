@@ -70,11 +70,11 @@ describe('the island under load', () => {
     resetCytoscapeLoader(importer);
     const view = await mount();
     const host = () => document.querySelector('.map-host')!;
-    expect(screen.getByText('Loading the map renderer…')).toBeTruthy();
+    expect(screen.getByText('Loading the map…')).toBeTruthy();
     expect(host().getAttribute('data-state')).toBe('loading');
     await act(async () => { release(); });
     await flush();
-    expect(screen.queryByText('Loading the map renderer…')).toBeNull();
+    expect(screen.queryByText('Loading the map…')).toBeNull();
     expect(screen.queryByText(MAP_RENDERER_FAILED)).toBeNull();
     expect(host().getAttribute('data-state')).toBe('ready');
     view.unmount();
@@ -102,9 +102,9 @@ describe('a renderer that fails late', () => {
     failOnceImporter();
     const view = await mount();
     expect(instances).toHaveLength(0);
-    expect(screen.queryByText('Loading the map renderer…')).toBeNull();
+    expect(screen.queryByText('Loading the map…')).toBeNull();
     expect(document.querySelector('.map-host')!.getAttribute('data-state')).toBe('failed');
-    expect(MAP_RENDERER_FAILED).toBe('Could not load the map renderer.');
+    expect(MAP_RENDERER_FAILED).toBe('The map did not load.');
     expect(toastStore.getSnapshot()).toEqual([
       { id: 1, message: MAP_RENDERER_FAILED, kind: 'error', onAction: expect.any(Function) },
     ]);
@@ -203,26 +203,26 @@ describe('the resize and the fit', () => {
 
   it('fits the whole map from the Fit control', async () => {
     const view = await mountLoaded();
-    await act(async () => { screen.getByRole('button', { name: 'Show all' }).click(); });
+    await act(async () => { screen.getByRole('button', { name: 'Fit to screen' }).click(); });
     expect(last().fits).toBe(1);
     view.unmount();
   });
 });
 
 describe('the payload shapes', () => {
-  it('names a topic with no name by its id, on the canvas, in the panel and in the list', async () => {
+  it('names a topic with no name as Topic, never by its id, on the canvas, in the panel and in the list', async () => {
     const nameless = [node({ id: 'bare', name: null, status: 'frontier' })];
     const view = await mountLoaded({
       api: stubApi({ getGraph: async () => graph({ nodes: nameless, edges: [] }) }),
     });
     const cy = last();
-    expect(cy.options.elements[0].data.name).toBe('bare');
+    expect(cy.options.elements[0].data.name).toBe('Topic');
 
     await act(async () => { cy.emit('tap', cy.getElementById('bare')); });
-    expect(document.querySelector('.map-panel h2')!.textContent).toBe('bare');
+    expect(document.querySelector('.map-panel h2')!.textContent).toBe('Topic');
 
     await act(async () => { listButton().click(); });
-    expect(document.querySelector('.map-list-group li span')!.textContent).toBe('bare');
+    expect(document.querySelector('.map-list-group li span')!.textContent).toBe('Topic');
     view.unmount();
   });
 

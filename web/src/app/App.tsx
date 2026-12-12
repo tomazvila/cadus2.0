@@ -19,8 +19,7 @@
  *
  * WHAT S4 DID NOT DECIDE, AND `Root` NOW DOES. The router passes the routed view as
  * `children`, the route name as `routeKey`, and real `onHome` / `onMap` / `onLogout`; S6
- * passes the signed-in `user`. The placeholder card below is what a caller with no children
- * still gets — the S4 tests mount exactly that.
+ * passes the signed-in `user`. A caller with no children gets an empty view.
  */
 import type { ReactNode } from 'react';
 import { ErrorBoundary } from './ErrorBoundary';
@@ -87,12 +86,7 @@ export function App({
           null, so one broken screen does not poison the next.
         */}
         <ErrorBoundary key={routeKey}>
-          {children ?? (
-            <section className="card">
-              <h1>Cadus</h1>
-              <p className="muted">The shell is up. The screens arrive with the units after it.</p>
-            </section>
-          )}
+          {children}
         </ErrorBoundary>
       </DialogProvider>
       <NotationPanel />

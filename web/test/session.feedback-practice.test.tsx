@@ -20,7 +20,7 @@ describe('independent practice after feedback', () => {
     await submitAnswer('3/4');
     expect(screen.getByText('Study this worked solution.')).toBeTruthy();
     expect(taskServe).toHaveBeenCalledTimes(1);
-    await press('Try a fresh problem →');
+    await press('Try a fresh problem');
     expect(taskServe).toHaveBeenCalledTimes(2);
     expect(screen.queryByText('Study this worked solution.')).toBeNull();
   });
@@ -31,7 +31,7 @@ describe('independent practice after feedback', () => {
     }));
     await mount({ api: stubApi({ taskAnswer }) });
     await submitAnswer('3/4');
-    const primary = screen.getByRole('button', { name: 'Try a fresh problem →' });
+    const primary = screen.getByRole('button', { name: 'Try a fresh problem' });
     expect(primary.className).toContain('btn-primary');
     expect(screen.getByRole('button', { name: 'Stop for now' }).className).toContain('btn-ghost');
     expect(screen.getByText('Your work is saved. An unfinished lesson comes back next time.')).toBeTruthy();

@@ -30,10 +30,10 @@ export function HintPanel({ hints, referenceLesson, hintsAvailable, taskType, on
       ))}
       {referenceLesson ? (
         <div className="reference-lesson">
-          <MathName>{`Still stuck? Read the lesson “${referenceLesson.name}” again, then answer as well as you can.`}</MathName>
+          Still stuck? Read the lesson again, then answer as well as you can.
           {onRead ? (
             <button type="button" className="btn btn-ghost" onClick={() => { onRead(referenceLesson.topic); }}>
-              <MathName>{`Open the lesson “${referenceLesson.name}”`}</MathName>
+              <MathName>{`Read the lesson text: ${referenceLesson.name}`}</MathName>
             </button>
           ) : null}
         </div>

@@ -22,8 +22,8 @@ export function partWords(part: 1 | 2): string {
 }
 
 /** The name of an exam set with its part: "Exam set 1: 2025 main paper, part I". */
-export function setWithPart(name: string | null, id: string, part?: 1 | 2): string {
-  const shown = name ?? id;
+export function setWithPart(name: string | null, part?: 1 | 2): string {
+  const shown = name ?? 'exam set';
   if (part === undefined) return shown;
   return `${shown.replace(/,?\s*part\s+II?\s*$/i, '')}, ${partWords(part)}`;
 }
@@ -36,8 +36,8 @@ export function setStateLine(points: number | null | undefined, max?: number, ta
   return `Last paper: ${points} of ${max} points.${aim}`;
 }
 
-/** The label of the button that starts the paper of one exam set. */
-export function startSetLabel(name: string | null, id: string, part?: 1 | 2): string {
-  const shown = setWithPart(name, id, part);
-  return /^exam set/i.test(shown) ? `Start ${shown}` : `Start exam set ${shown}`;
+/** The label of the button that opens the intro page of one exam set. */
+export function startSetLabel(name: string | null, part?: 1 | 2): string {
+  const shown = setWithPart(name, part);
+  return /^exam set/i.test(shown) ? `Open ${shown}` : `Open exam set ${shown}`;
 }

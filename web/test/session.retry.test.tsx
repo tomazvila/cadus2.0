@@ -70,11 +70,11 @@ describe('the stale Retry', () => {
     const taskAnswer = await submitOverFlakyGrade(REWORK);
 
     await submitAnswer('3/4');
-    expect(screen.getByText('Make it stick')).toBeTruthy();
+    expect(screen.getByText('Solve it again without a hint')).toBeTruthy();
 
     await pressStaleRetry(taskAnswer);
     // The problem is still live, and the learner's own re-solve is still the way on.
-    expect(screen.getByText('Make it stick')).toBeTruthy();
+    expect(screen.getByText('Solve it again without a hint')).toBeTruthy();
     expect(submitButton().hasAttribute('disabled')).toBe(false);
   });
 
@@ -135,14 +135,14 @@ describe('the drill countdown', () => {
     await submitAnswer('3/4');
 
     // The assisted pass is stashed, and the problem waits for the unaided re-solve.
-    expect(screen.getByText('Make it stick')).toBeTruthy();
+    expect(screen.getByText('Solve it again without a hint')).toBeTruthy();
 
     // Five seconds — more than the three the countdown had left.
     await act(async () => { vi.advanceTimersByTime(5000); });
 
     expect(taskAnswer).toHaveBeenCalledTimes(1);
     expect(taskAnswer.mock.calls[0][1]).toEqual({ problem_id: 'p1', answer: '3/4' });
-    expect(screen.getByText('Make it stick')).toBeTruthy();
+    expect(screen.getByText('Solve it again without a hint')).toBeTruthy();
     // The re-solve is untimed: the countdown was stopped and cleared, and the clock is gone.
     expect(document.querySelector('.timer')).toBeNull();
   });
@@ -178,6 +178,6 @@ describe('accessibility', () => {
     await mount({ api: stubApi({ taskAnswer: async () => graded({ next: null }) }) });
     typeAnswer('3/4');
     await act(async () => { fireEvent.click(submitButton()); });
-    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Continue →' }));
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Continue' }));
   });
 });

@@ -12,7 +12,7 @@ import { useEffect } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, waitFor } from '@testing-library/react';
 import { ApiError, NETWORK_MESSAGE } from '@/api';
-import { GENERIC_FAILURE_MESSAGE, SESSION_EXPIRED_MESSAGE, useCall, type Call } from '@/hooks/useCall';
+import { GENERIC_FAILURE_MESSAGE, REQUEST_FAILED_MESSAGE, SESSION_EXPIRED_MESSAGE, useCall, type Call } from '@/hooks/useCall';
 import { fireToastAction, resetToasts } from '@/app/toast';
 import { flakyAttempts, mountCall } from './helpers/call';
 import { toasts } from './helpers/toasts';
@@ -59,8 +59,9 @@ describe('useCall', () => {
 
     // One toast, and it carries the action.
     expect(toasts().length).toBe(1);
-    expect(toasts()[0].message).toBe('The service is busy.');
-    expect(toasts()[0].label).toBe('Retry');
+    // A 503 is a service failure: the learner reads the plain line, not the service message.
+    expect(toasts()[0].message).toBe(REQUEST_FAILED_MESSAGE);
+    expect(toasts()[0].label).toBe('Try again');
 
     fireToastAction(toasts()[0].id);
 
@@ -81,7 +82,7 @@ describe('useCall', () => {
     fireToastAction(toasts()[0].id);
     await waitFor(() => { expect(fn).toHaveBeenCalledTimes(2); });
     expect(toasts().length).toBe(1);
-    expect(toasts()[0].label).toBe('Retry');
+    expect(toasts()[0].label).toBe('Try again');
   });
 
   it('routes a 401 to sign-in with no Retry, because there is nothing to retry', async () => {
@@ -112,7 +113,7 @@ describe('useCall', () => {
     });
 
     expect(onUnauthorized).not.toHaveBeenCalled();
-    expect(toasts()[0].label).toBe('Retry');
+    expect(toasts()[0].label).toBe('Try again');
   });
 
   it('never routes to sign-in in demo mode', async () => {
@@ -121,7 +122,7 @@ describe('useCall', () => {
     await result.current(async () => { throw new ApiError(401, 'unauthorized', 'Unauthorized'); });
 
     expect(onUnauthorized).not.toHaveBeenCalled();
-    expect(toasts()[0].label).toBe('Retry');
+    expect(toasts()[0].label).toBe('Try again');
   });
 
   it('reads its deps through a ref, so a Retry long after the render is still correct', async () => {
@@ -160,6 +161,34 @@ describe('useCall', () => {
     const { result } = mountCall();
     await result.current(async () => { throw new ApiError(0, 'network', NETWORK_MESSAGE); });
     expect(toasts()[0].message).toBe(NETWORK_MESSAGE);
+  });
+
+  it('shows the plain line for a service failure, and sends the service message to the console', async () => {
+    const { result } = mountCall();
+    await result.current(async () => {
+      throw new ApiError(500, 'internal_error', 'The service could not finish this request (token draw).');
+    });
+    expect(toasts()[0].message).toBe(REQUEST_FAILED_MESSAGE);
+    // `test/setup.ts` installs the spy on console.error before each test.
+    expect(vi.mocked(console.error)).toHaveBeenCalledWith(
+      'request failed: 500 internal_error: The service could not finish this request (token draw).',
+    );
+  });
+
+  it('shows the plain line for a refusal whose message is not written for a learner', async () => {
+    const { result } = mountCall();
+    await result.current(async () => {
+      throw new ApiError(409, 'no_diagnostic', 'No diagnostic is in progress; POST /api/diag/start.');
+    });
+    expect(toasts()[0].message).toBe(REQUEST_FAILED_MESSAGE);
+    expect(toasts()[0].label).toBe('Try again');
+  });
+
+  it('keeps the service message of a code whose text is written for the learner', async () => {
+    const { result } = mountCall();
+    const wait = 'You can try another quiz tomorrow at 09:00 UTC. A quiz under 80% waits 24 hours.';
+    await result.current(async () => { throw new ApiError(409, 'quiz_retake_wait', wait); });
+    expect(toasts()[0].message).toBe(wait);
   });
 
   it('falls back to one generic line when a foreign throw carries no message', async () => {

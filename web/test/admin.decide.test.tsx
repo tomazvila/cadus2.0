@@ -253,7 +253,7 @@ describe('Approve', () => {
     // No reload, and the row still stands: the failure is toasted with a Retry.
     expect(list).toHaveBeenCalledTimes(1);
     expect(rowButtons()).toHaveLength(4);
-    expect(toastStore.getSnapshot()[0].label).toBe('Retry');
+    expect(toastStore.getSnapshot()[0].label).toBe('Try again');
   });
 
   it('moves nothing when the write lands after the screen left', async () => {

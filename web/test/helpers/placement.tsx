@@ -54,7 +54,7 @@ export async function mount(over: Partial<DiagnosticProps> = {}) {
 }
 
 export const answerInput = () => screen.getByLabelText('Answer') as HTMLInputElement;
-export const beginButton = () => screen.getByRole('button', { name: 'Start the questions' });
+export const beginButton = () => screen.getByRole('button', { name: 'Answer the starting questions' });
 export const submitButton = () => screen.getByRole('button', { name: /^(Submit|Checking…)$/ });
 export const skipButton = () => screen.getByRole('button', { name: 'I do not know' });
 export const probeText = () => document.querySelector('.problem-text')!.textContent;

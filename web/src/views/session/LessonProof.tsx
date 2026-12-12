@@ -44,13 +44,13 @@ export const PROOF_LEAVE_AFTER_MS = 90_000;
 
 /** The learner-facing lines of the loop. */
 export const LESSON_PROOF_TEXT = {
-  grading: 'Being checked. This usually takes under a minute. Meanwhile, read your proof against this list:',
-  leave: 'The check is slow. Your proof is saved. Go on to the next problem. You return to this proof first next time.',
-  pass: 'Proof accepted. Continue to finish this part of the lesson.',
-  revise: 'Not yet. Fix the first point below, then send your proof again.',
+  grading: 'This usually takes under a minute. Meanwhile, read your proof against this list:',
+  leave: 'This takes longer than usual. Your proof is saved. Go on to the next problem. You return to this proof first next time.',
+  pass: 'Continue to finish this part of the lesson.',
+  revise: 'Fix the first point below, then send your proof again.',
   reveal: 'You used both revisions. Read the reference solution once. Then write the proof again without it.',
   rewrite: 'Write the proof again from memory, without the reference solution.',
-  unavailable: 'The automatic check could not grade this draft. Send it again, or ask a person to check it. You can also go on: you return to this proof first next time.',
+  unavailable: 'This draft could not be marked. Send it again, or ask a person to check it. You can also go on: you return to this proof first next time.',
   closed: 'This part of the lesson is finished.',
   assisted: 'Finished after you read the reference solution. It earns fewer points and comes back for review sooner.',
 } as const;
@@ -60,13 +60,13 @@ export const LESSON_PROOF_TEXT = {
  * the same, so only the nouns and the hint change.
  */
 export const LESSON_WRITTEN_TEXT = {
-  grading: 'Being checked. This usually takes under a minute. Meanwhile, read your answer once more against the question:',
-  leave: 'The check is slow. Your answer is saved. Go on to the next problem. You return to this answer first next time.',
-  pass: 'Answer accepted. Continue to finish this part of the lesson.',
-  revise: 'Not yet. Fix the first point below, then send your answer again.',
+  grading: 'This usually takes under a minute. Meanwhile, read your answer once more against the question:',
+  leave: 'This takes longer than usual. Your answer is saved. Go on to the next problem. You return to this answer first next time.',
+  pass: 'Continue to finish this part of the lesson.',
+  revise: 'Fix the first point below, then send your answer again.',
   reveal: 'You used both revisions. Read the reference answer once. Then write your answer without it.',
   rewrite: 'Write your answer again from memory, without the reference answer.',
-  unavailable: 'The automatic check could not grade this draft. Send it again, or ask a person to check it. You can also go on: you return to this answer first next time.',
+  unavailable: 'This draft could not be marked. Send it again, or ask a person to check it. You can also go on: you return to this answer first next time.',
   closed: 'This part of the lesson is finished.',
   assisted: 'Finished after you read the reference answer. It earns fewer points and comes back for review sooner.',
   hint: 'Answer in one or two complete sentences.',
@@ -241,7 +241,7 @@ function Body({ api, call, life, stage, written, busy, setStage, onSubmit, onClo
           {stage.xp != null ? <p className="chip chip-xp">{`+${String(stage.xp)} points`}</p> : null}
           <div className="actions">
             <button type="button" className="btn btn-primary" onClick={() => { onClosed(stage.next, stage.nextUnavailable); }}>
-              Continue →
+              Continue
             </button>
           </div>
         </div>
@@ -273,7 +273,7 @@ function Write({ stage, written, busy, onSubmit, onLeave }: {
   const noun = written ? 'answer' : 'proof';
   const label = {
     draft: `Send my ${noun}`,
-    revise: 'Revise and send again',
+    revise: `Send my revised ${noun}`,
     retry: 'Send again',
     rewrite: `Send my new ${noun}`,
   }[stage.mode];
@@ -357,7 +357,7 @@ function Verdict({ api, call, stage, written, busy, onSubmit, onClosePoint, onLe
         <Checks checks={job.checks ?? []} />
         {chain.solution ? <Solution text={chain.solution} /> : null}
         <div className="actions">
-          <button type="button" className="btn btn-primary" disabled={busy} onClick={onClosePoint}>Continue →</button>
+          <button type="button" className="btn btn-primary" disabled={busy} onClick={onClosePoint}>Continue</button>
         </div>
       </div>
     );

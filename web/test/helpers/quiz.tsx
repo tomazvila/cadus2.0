@@ -3,7 +3,7 @@
  *
  * Every fixture is the frozen contract of `docs/reference/web-service-1.0-spec.md`, so
  * each assertion in the parts is a literal a reader checks by hand: the clock `10:00`, the
- * count `2 remaining`, the posted pairs of `problem_id` and `answer`.
+ * count `Question 2 of 3`, the posted pairs of `problem_id` and `answer`.
  */
 import { vi, type Mock } from 'vitest';
 import { act, fireEvent, screen } from '@testing-library/react';
@@ -83,7 +83,8 @@ export async function mount(over: Partial<QuizProps> = {}) {
 export const answerInput = () => screen.getByLabelText('Answer') as HTMLInputElement;
 export const submitButton = () => screen.getByRole('button', { name: /^(Submit|Checking…)$/ });
 export const timer = () => document.querySelector('.timer');
-export const remaining = () => document.querySelector('.remaining');
+/** The one count of the quiz: the line in the header. */
+export const progressCount = () => document.querySelector('.progress-count');
 export const toasts = () => toastStore.getSnapshot();
 
 export function typeAnswer(text: string): void {

@@ -168,9 +168,12 @@ pub(super) fn lesson_kp(
 
 /// The task's own topic, or the 409 of a task that names none.
 pub(super) fn topic_or_refuse(task: &Task) -> Result<String, ApiError> {
-    task.topic
-        .clone()
-        .ok_or_else(|| conflict(POOL_UNAVAILABLE, "This task names no topic to serve from."))
+    task.topic.clone().ok_or_else(|| {
+        conflict(
+            POOL_UNAVAILABLE,
+            "No problem is ready for this task. Go back to the dashboard.",
+        )
+    })
 }
 
 /// The rotating knowledge point of a topic, or the 409 of a topic with none.
@@ -259,7 +262,10 @@ mod tests {
         )
         .unwrap_err();
         assert_eq!(refusal.code, POOL_UNAVAILABLE);
-        assert_eq!(refusal.message, "This task names no topic to serve from.");
+        assert_eq!(
+            refusal.message,
+            "No problem is ready for this task. Go back to the dashboard."
+        );
     }
 
     #[test]

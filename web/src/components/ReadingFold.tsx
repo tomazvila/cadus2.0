@@ -1,4 +1,4 @@
-/** The closed "Read more about this course" fold: the reading list of a course (D-RL1). */
+/** The closed "Books and texts for this course" fold: the reading list of a course (D-RL1). */
 import type { ReadingEntry } from '@/api/types';
 import '../styles/fix-reading.css';
 
@@ -11,7 +11,7 @@ export function ReadingFold({ reading }: { reading: ReadingEntry[] | undefined }
   if (!reading || reading.length === 0) return null;
   return (
     <details className="reading-fold">
-      <summary>Read more about this course</summary>
+      <summary>Books and texts for this course</summary>
       <ul>
         {reading.map((entry) => (
           <li key={`${entry.title}|${entry.author}`}>

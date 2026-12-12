@@ -199,10 +199,10 @@ describe('the toast host', () => {
       .toBe('toast toast-info');
   });
 
-  it('names an unlabelled action Retry', () => {
+  it('names an unlabelled action Try again', () => {
     render(<ToastHost />);
     act(() => { toast('Failed.', { onAction: vi.fn() }); });
-    expect(screen.getByRole('button', { name: 'Retry' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy();
   });
 
   it('renders nothing at all when the live region is missing', () => {

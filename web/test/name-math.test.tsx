@@ -75,15 +75,15 @@ describe('the Today card', () => {
     });
   };
 
-  it('renders math in a set line and in the read line', () => {
+  it('renders math in a set line and in the read button', () => {
     const { container } = render(<TodayCard status={withName(MATH)} onRead={vi.fn()} />);
     expect(mathShown(container)).toBe(true);
-    expect(container.querySelectorAll('.katex').length).toBeGreaterThanOrEqual(3);
+    expect(container.querySelectorAll('.katex').length).toBeGreaterThanOrEqual(2);
   });
 
   it('keeps a plain name as one text line', () => {
     render(<TodayCard status={withName(PLAIN)} onRead={vi.fn()} />);
-    expect(screen.getByText(`Read: ${PLAIN}`)).toBeTruthy();
+    expect(screen.getByText(`Read the lesson text: ${PLAIN}`)).toBeTruthy();
   });
 });
 

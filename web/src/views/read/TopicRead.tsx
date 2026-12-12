@@ -42,6 +42,9 @@ export const READ_NO_TEXT = 'This topic has no lesson text yet.';
 /** The line under a point with no approved page. */
 export const READ_NO_PAGE = 'This step has no lesson text yet.';
 
+/** The line for every other failed read. The learner never sees the message of the service. */
+export const READ_FAILED = 'The lesson text did not load.';
+
 /** One read of one topic. The `key` names the request, so a stale reply never shows. */
 type State =
   | { kind: 'loading'; key: string }
@@ -53,9 +56,8 @@ function failureMessage(err: Error): string {
   if (err instanceof ApiError) {
     if (err.status === 404) return READ_NOT_FOUND;
     if (err.status === 409 && err.code === 'no_instruction') return READ_NO_TEXT;
-    return err.message;
   }
-  return 'The lesson text did not load. Try again.';
+  return READ_FAILED;
 }
 
 export function TopicRead({ api, demo, onUnauthorized, topic, onOpen, onExit, backLabel = 'Back' }: TopicReadProps) {
@@ -107,7 +109,7 @@ function ReadBody({ page, onOpen }: { page: TopicTeachResponse; onOpen: (id: str
     <>
       <div className="task-header">
         <div className="task-meta">
-          <Chip className="chip-lesson">lesson text</Chip>
+          <Chip className="chip-lesson">Lesson text</Chip>
           <h1 className="h-screen topic-name"><MathName>{page.name || page.topic}</MathName></h1>
           {page.module ? <span className="topic-module">{page.module}</span> : null}
         </div>
@@ -115,18 +117,18 @@ function ReadBody({ page, onOpen }: { page: TopicTeachResponse; onOpen: (id: str
 
       <LtTermLine term={page.lt_term} />
       <p className="read-position">
-        {`Topic ${String(page.position)} of ${String(page.count)} in ${page.course_name ?? page.course}`}
+        {`Topic ${String(page.position)} of ${String(page.count)}${page.course_name ? ` in ${page.course_name}` : ''}`}
       </p>
       {page.previous || page.next ? (
         <div className="read-steps">
           {page.previous ? (
             <button type="button" className="btn btn-ghost" onClick={() => { onOpen(page.previous?.id ?? ''); }}>
-              <MathName>{`← Previous: ${page.previous.name ?? page.previous.id}`}</MathName>
+              <MathName>{page.previous.name ? `← Previous: ${page.previous.name}` : '← Previous'}</MathName>
             </button>
           ) : null}
           {page.next ? (
             <button type="button" className="btn btn-ghost" onClick={() => { onOpen(page.next?.id ?? ''); }}>
-              <MathName>{`Next: ${page.next.name ?? page.next.id} →`}</MathName>
+              <MathName>{page.next.name ? `Next: ${page.next.name} →` : 'Next →'}</MathName>
             </button>
           ) : null}
         </div>
@@ -136,7 +138,7 @@ function ReadBody({ page, onOpen }: { page: TopicTeachResponse; onOpen: (id: str
       <LinkList title="Opens next" links={page.opens_next} onOpen={onOpen} />
 
       {page.points.map((point) => (
-        <div key={point.kp} className="card teach-card read-point">
+        <div key={point.kp} className="teach-card read-point">
           <h2 className="read-point-name"><MathName>{point.name}</MathName></h2>
           {point.page ? (
             <>
@@ -168,7 +170,7 @@ function LinkList({ title, links, onOpen }: { title: string; links: TopicLink[];
         {links.map((link) => (
           <li key={link.id}>
             <button type="button" className="map-link" onClick={() => { onOpen(link.id); }}>
-              <MathName>{link.name ?? link.id}</MathName>
+              <MathName>{link.name ?? 'Topic'}</MathName>
             </button>
           </li>
         ))}

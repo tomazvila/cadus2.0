@@ -88,7 +88,7 @@ describe('the boot tokens', () => {
     // The reply carries the account and sets the cookie, so no `/auth/me` follows it — the
     // second read raced the verification write in 1.0 and reported the learner unverified.
     expect(me).not.toHaveBeenCalled();
-    expect(messages()).toEqual(['Email verified. Thanks!']);
+    expect(messages()).toEqual(['Email verified.']);
     expect(toastStore.getSnapshot()[0].kind).toBe('info');
     // Verified and signed in: the shell shows the account, not the auth card.
     expect(screen.getByTitle('learner@example.com')).toBeTruthy();
@@ -263,7 +263,7 @@ describe('the signed-in switch', () => {
 
     expect(await screen.findByTitle('learner@example.com')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Sign in' })).toBeNull();
-    expect(screen.getByRole('button', { name: 'Log out' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Sign out' })).toBeTruthy();
   });
 
   it('signs the learner out even when the logout call fails', async () => {
@@ -273,7 +273,7 @@ describe('the signed-in switch', () => {
 
     await boot(stub({ me: async () => ({ user: USER }), logout }), '/', '');
 
-    fireEvent.click(screen.getByRole('button', { name: 'Log out' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Sign out' }));
 
     expect(await screen.findByRole('button', { name: 'Sign in' })).toBeTruthy();
     expect(logout).toHaveBeenCalledTimes(1);

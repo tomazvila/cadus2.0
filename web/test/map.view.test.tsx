@@ -66,7 +66,7 @@ describe('the map view — the accessible list view', () => {
       await user.tab();
       order.push(label(document.activeElement));
     }
-    expect(order).toEqual(['Back to dashboard', 'Show topics from', 'Show all', 'Zoom out', 'Zoom in', 'List view', '' /* the find field: `label()` reads no text off an input */, MAP_CANVAS_LABEL]);
+    expect(order).toEqual(['Back', 'Show topics from', 'Fit to screen', 'Zoom out', 'Zoom in', 'List view', '' /* the find field: `label()` reads no text off an input */, MAP_CANVAS_LABEL]);
 
     // Back to the control, and open it with the keyboard.
     await user.tab({ shift: true });
@@ -96,7 +96,7 @@ describe('the map view — the accessible list view', () => {
     ]);
     expect(document.querySelectorAll('.map-list-group li')).toHaveLength(NODES.length);
     expect(document.querySelector('.map-list-group li')!.textContent)
-      .toBe('Fractions: Arithmetic · ability 10%');
+      .toBe('Fractions: Arithmetic');
     view.unmount();
   });
 
@@ -129,10 +129,12 @@ async function tapFractions() {
 }
 
 describe('the map view — the payload on screen', () => {
-  it('reads out the counts the service sent, and derives none of them', async () => {
+  it('counts the topics of each state in the legend, and shows no second count line', async () => {
     const view = await mountLoaded();
-    expect(document.querySelector('.map-readout')!.textContent)
-      .toBe('4 topics · 4 links · 1 mastered');
+    expect(document.querySelector('.map-readout')).toBeNull();
+    expect(document.body.textContent).not.toContain('links');
+    // The legend is a key, not a message: it has no live role.
+    expect(document.querySelector('.map-legend')!.hasAttribute('role')).toBe(false);
     const chips = document.querySelectorAll('.map-legend .legend-chip');
     expect(chips).toHaveLength(STATES.length);
     expect(chips[0].textContent).toBe('Ready to learn1');
@@ -142,7 +144,9 @@ describe('the map view — the payload on screen', () => {
   it('opens the detail panel on a node tap and closes it on the background', async () => {
     const { view, cy } = await tapFractions();
     expect(document.querySelector('.map-panel h2')!.textContent).toBe('Fractions');
-    expect(document.querySelector('.map-panel .mono')!.textContent).toBe('fractions');
+    // The panel shows the name of the topic and never its id or a figure without a name.
+    expect(document.querySelector('.map-panel .mono')).toBeNull();
+    expect(document.querySelector('.map-panel')!.textContent).not.toContain('ability');
     // The state line: the dot of the state, its legend label, and the module after a dot.
     expect(document.querySelector('.map-panel-state')!.textContent).toBe('Ready to learn · Arithmetic');
     expect(document.querySelector('.map-panel-state .legend-dot')!.className).toBe('legend-dot ld-frontier');
@@ -200,11 +204,11 @@ describe('the map view — the payload on screen', () => {
     view.unmount();
   });
 
-  it('lists the own course, every course with the current one marked, and the whole curriculum', async () => {
+  it('lists the own course one time, each other course, and the whole curriculum', async () => {
     const view = await mountLoaded();
     const options = Array.from((screen.getByLabelText('Show topics from') as HTMLSelectElement).options);
     expect(options.map((o) => [o.value, o.textContent])).toEqual([
-      ['', 'Your course'], ['foundations', 'Foundations ·'], ['proofs', 'Proofs'], ['all', 'Every course'],
+      ['', 'Your course'], ['proofs', 'Proofs'], ['all', 'Every course'],
     ]);
     view.unmount();
   });
@@ -221,7 +225,7 @@ describe('the map view — the payload on screen', () => {
     const { importer } = deferredImport();
     resetCytoscapeLoader(importer);
     const view = await mount();
-    await act(async () => { screen.getByRole('button', { name: 'Show all' }).click(); });
+    await act(async () => { screen.getByRole('button', { name: 'Fit to screen' }).click(); });
     await act(async () => { listButton().click(); });
     expect(document.querySelector('.map-list')).not.toBeNull();
     view.unmount();
@@ -256,20 +260,21 @@ describe('the map view — the payload on screen', () => {
     const getGraph = vi.fn<ApiClient['getGraph']>()
       .mockImplementationOnce(async () => graph())
       .mockImplementationOnce(() => slow)
-      .mockImplementation(async () => graph({ scope: 'all', counts: { nodes: 1, edges: 0, mastered: 0 } }));
+      .mockImplementation(async () => graph({ scope: 'all', nodes: [NODES[1]], edges: [], counts: { nodes: 1, edges: 0, mastered: 0 } }));
 
     const view = await mountLoaded({ api: stubApi({ getGraph }) });
 
     // Pick Proofs, then the whole curriculum before Proofs answers.
     await changeScope('proofs');
     await changeScope('all');
-    await waitFor(() => expect(document.querySelector('.map-readout')).not.toBeNull());
-    expect(document.querySelector('.map-readout')!.textContent).toBe('1 topics · 0 links · 0 mastered');
+    // The legend counts tell which reply is on screen: the newer one holds one topic.
+    const legend = () => Array.from(document.querySelectorAll('.map-legend .legend-chip b')).map((b) => b.textContent);
+    await waitFor(() => expect(legend()).toEqual(['1', '0', '0', '0', '0']));
 
     // The late reply for Proofs lands last, and must change nothing.
     await act(async () => { release(graph({ scope: 'proofs' })); });
     await flush();
-    expect(document.querySelector('.map-readout')!.textContent).toBe('1 topics · 0 links · 0 mastered');
+    expect(legend()).toEqual(['1', '0', '0', '0', '0']);
     view.unmount();
   });
 });

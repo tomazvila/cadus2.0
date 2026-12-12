@@ -49,7 +49,7 @@ fn entry_course(graph: &Curriculum) -> Result<&Course, ApiError> {
             ApiError::new(
                 StatusCode::BAD_REQUEST,
                 super::NO_COURSE,
-                "No course is available to diagnose; enroll or name a course.",
+                "Pick a course first.",
             )
         })
 }

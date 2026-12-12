@@ -33,7 +33,7 @@ export function BrandMark({ id }: { id?: string }) {
   const gradientId = id ?? `cadus-mark-${generated}`;
   return (
     <span className="brand-mark" aria-hidden="true">
-      <svg viewBox="0 0 48 48" role="img" aria-hidden="true">
+      <svg viewBox="0 0 48 48" aria-hidden="true">
         <defs>
           {/* userSpaceOnUse, not the default bounding box: each stroke is a vertical
               line whose box has zero width, and a box-relative gradient on a zero-width
@@ -97,7 +97,7 @@ export function Ring({ fraction, label = '', sub = '' }: { fraction: number; lab
   const off = C * (1 - clamp01(fraction));
   return (
     <div className="ring">
-      <svg viewBox="0 0 128 128" width="120" height="120" role="img" aria-hidden="true">
+      <svg viewBox="0 0 128 128" width="120" height="120" aria-hidden="true">
         <circle className="ring-bg" cx="64" cy="64" r={R} fill="none" strokeWidth="11" />
         <circle
           className="ring-fg" cx="64" cy="64" r={R} fill="none" strokeWidth="11" strokeLinecap="round"

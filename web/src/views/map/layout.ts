@@ -138,8 +138,8 @@ export function toElements(nodes: GraphNode[], edges: GraphEdge[]): MapElement[]
     group: 'nodes',
     data: {
       id: node.id,
-      // The label is the name, and the id when the payload carries no name.
-      name: plainName(node.name ?? node.id),
+      // The label is the name. An id never shows: a node with no name gets the word "Topic".
+      name: plainName(node.name ?? 'Topic'),
       module: node.module,
       size: sizeOf(node.ability),
     },

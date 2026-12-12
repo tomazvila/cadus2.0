@@ -95,7 +95,7 @@ describe('the session with a Label problem', () => {
     await session.mount({ api: session.stubApi({ taskServe: async () => labelProblem(), taskAnswer }) });
     expect(pressed()).toEqual([]);
     await tap('Step 4');
-    expect(screen.getByText('Not quite')).toBeTruthy();
+    expect(screen.getByText('Not correct')).toBeTruthy();
     expect(pressed()).toEqual(['Step 4']);
     expect(choiceButtons().map((b) => b.className)).toEqual([
       'btn choice-button', 'btn choice-button', 'btn choice-button is-selected', 'btn choice-button',
@@ -124,8 +124,8 @@ describe('the session with a Label problem', () => {
     const taskAnswer = vi.fn<ApiClient['taskAnswer']>(async () => session.graded({ next: session.P(2) }));
     await session.mount({ api: session.stubApi({ taskServe: async () => labelProblem(), taskAnswer }) });
     await tap('Step 1');
-    await session.press('Next problem →');
-    expect(session.progressCount()).toBe('2 / 3 · 1 left');
+    await session.press('Next problem');
+    expect(session.progressCount()).toBe('Question 2 of 3');
     expect(session.answerInput()).toBeTruthy();
     expect(screen.queryByRole('group', { name: 'Answer choices' })).toBeNull();
     expect(session.submitButton()).toBeTruthy();
@@ -192,7 +192,7 @@ describe('the quiz with a Label question', () => {
     expect(screen.queryByRole('group', { name: 'Answer choices' })).toBeNull();
     // QUIZ-reveal: no verdict for the tap.
     expect(screen.queryByText('Correct')).toBeNull();
-    expect(quiz.remaining()!.textContent).toBe('2 remaining');
+    expect(quiz.progressCount()!.textContent).toBe('Question 2 of 3');
   });
 
   it('locks the buttons while the answer is in flight, so a second tap posts nothing', async () => {
@@ -276,7 +276,7 @@ describe('the fresh practice after a quiz with a Label problem', () => {
       taskServe: async () => quiz.Q(1, { choices: STEPS }),
       taskAnswer,
     }));
-    await session.press('Start fresh practice');
+    await session.press('Try a fresh problem');
     expect(labels()).toEqual(['Step 3', 'Step 1', 'Step 4', 'Step 2']);
     expect(screen.queryByRole('textbox')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Submit' })).toBeNull();
@@ -287,7 +287,7 @@ describe('the fresh practice after a quiz with a Label problem', () => {
 
   it('shows the typed field for a problem with no choices key', async () => {
     show(quiz.stubApi({ taskQuizResult: async () => pending, taskServe: async () => quiz.Q(1) }));
-    await session.press('Start fresh practice');
+    await session.press('Try a fresh problem');
     expect(screen.getByRole('textbox')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Submit' })).toBeTruthy();
     expect(screen.queryByRole('group', { name: 'Answer choices' })).toBeNull();

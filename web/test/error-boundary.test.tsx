@@ -139,8 +139,8 @@ describe('the app root', () => {
   });
 
   it('mounts the boundary and the toast host around the view', () => {
-    render(<App />);
-    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Cadus');
+    render(<App><h1>the view</h1></App>);
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('the view');
     // The host portals into the live region of index.html, which stays empty until a toast.
     expect(document.getElementById('toasts')!.getAttribute('aria-live')).toBe('polite');
   });

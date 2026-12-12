@@ -47,15 +47,6 @@ export function Topbar({ user, demo, onHome, onMap, onReports, onLogout, view, f
       aria-current={view === 'map' ? 'page' : undefined}
       onClick={onMap}
     >
-      <svg className="topbar-glyph" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false">
-        <path
-          d="M1.5 3.5 5.5 2l5 1.5 4-1.5v10.5l-4 1.5-5-1.5-4 1.5zM5.5 2v10.5M10.5 3.5V14"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="1.3"
-          strokeLinejoin="round"
-        />
-      </svg>
       Map
     </button>
   );
@@ -92,13 +83,12 @@ export function Topbar({ user, demo, onHome, onMap, onReports, onLogout, view, f
             </button>
           )}
           <div className="topbar-user">
-            {/* The address is mono, because it is an identifier, and it truncates rather
-                than pushing Log out off the bar on a narrow screen. `title` keeps the full
-                address reachable. */}
-            <span className="user-email mono" title={user.email}>{user.email}</span>
+            {/* The address truncates rather than pushing Sign out off the bar on a narrow
+                screen. `title` keeps the full address reachable. */}
+            <span className="user-email" title={user.email}>{user.email}</span>
             {focus ? null : (
               <button type="button" className="btn btn-ghost logout-btn" onClick={onLogout}>
-                Log out
+                Sign out
               </button>
             )}
           </div>

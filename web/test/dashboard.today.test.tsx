@@ -11,14 +11,19 @@ const withStatus = (over: Parameters<typeof status>[0]) =>
   stubApi({ getStatus: async () => status(over) });
 
 describe('the Today card', () => {
-  it('shows the title, the date, the set, the read and the week', async () => {
+  it('shows the title, the set and one read button, with no line that repeats the button', async () => {
     await mount();
-    expect(screen.getByRole('heading', { name: 'Today · Study day 12' })).toBeTruthy();
-    expect(screen.getByText('Sunday, August 30, 2026')).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Today' })).toBeTruthy();
+    expect(screen.queryByText(/Study day/)).toBeNull();
+    expect(screen.queryByText('Sunday, August 30, 2026')).toBeNull();
     expect(screen.getByText('Lesson · Fractions · about 15 minutes')).toBeTruthy();
     expect(screen.getByText('Review · Whole numbers · about 5 minutes')).toBeTruthy();
-    expect(screen.getByText('Read: Fractions')).toBeTruthy();
-    expect(screen.getByText('This week: 4 study days, 3 topics passed.')).toBeTruthy();
+    expect(screen.queryByText('Read: Fractions')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Read the lesson text: Fractions' })).toBeTruthy();
+    // The pace of the week is in the progress fold, not on the card of today.
+    const week = screen.getByText('This week: 4 study days, 3 topics passed.');
+    expect(week.closest('.today-card')).toBeNull();
+    expect(week.closest('.progress-more')).not.toBeNull();
   });
 
   it('marks a closed line Done and an open line with its answer count', async () => {
@@ -63,7 +68,7 @@ describe('the Today card', () => {
 
   it('shows no card when the service sends no today', async () => {
     await mount({ api: withStatus({ today: null }) });
-    expect(screen.queryByText(/Study day/)).toBeNull();
+    expect(document.querySelector('.today-card')).toBeNull();
   });
 
   it('shows the read button for a review read', async () => {
@@ -76,7 +81,7 @@ describe('the Today card', () => {
         },
       }),
     });
-    expect(screen.getByText('Read: Whole numbers')).toBeTruthy();
+    expect(screen.queryByText('Read: Whole numbers')).toBeNull();
     expect(screen.getByRole('button', { name: 'Read the lesson text: Whole numbers' })).toBeTruthy();
   });
 });

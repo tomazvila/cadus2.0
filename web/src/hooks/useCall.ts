@@ -6,7 +6,7 @@
  *  1. A 401 outside demo mode drops the session and routes to sign-in. The session cookie is
  *     HttpOnly, so a mid-session 401 means the service expired or revoked it, and JavaScript
  *     holds nothing to clear (SEC-cookie).
- *  2. Any other failure toasts with a Retry that re-runs the request AND its continuation.
+ *  2. Any other failure toasts with a Retry (the `Try again` button) that re-runs the request AND its continuation.
  *     Without the continuation, the awaiting caller already returned `undefined` and bailed
  *     by the time Retry fires, the retried response goes in the bin, and the view sits on its
  *     spinner forever. A caller whose request expires — a write of one served `problem_id` —
@@ -43,15 +43,52 @@ export const SESSION_EXPIRED_MESSAGE = 'Your sign-in has expired. Sign in again.
 /** The line a foreign throw with no message falls back to. */
 export const GENERIC_FAILURE_MESSAGE = 'The request did not finish. Check your connection, then try again.';
 
+/** The line the learner sees for a failure whose service message is not written for a learner. */
+export const REQUEST_FAILED_MESSAGE = 'The request did not finish.';
+
+/** The label of the toast button that sends the request again. */
+export const RETRY_LABEL = 'Try again';
+
+/**
+ * The error codes whose service message is written for the learner. The toast shows the
+ * message of these codes word for word. The message of every other code names routes,
+ * storage steps or internal ids, so the learner gets `REQUEST_FAILED_MESSAGE` in its place.
+ */
+const LEARNER_COPY_CODES: ReadonlySet<string> = new Set([
+  'quiz_retake_wait', 'no_course', 'no_topics_for_round', 'quiz_not_complete',
+  'pool_unavailable', 'fresh_practice_unavailable', 'no_hints_in_quiz', 'hint_context_changed',
+  'not_learned', 'instruction_required', 'task_complete', 'answer_too_large',
+  'proof_grading_pending', 'proof_passed', 'proof_solution_unseen', 'proof_not_passed',
+  'proof_blank', 'proof_not_revisable', 'proof_in_lesson',
+  'rate_limited',
+]);
+
+/**
+ * The toast line of a failure.
+ *
+ * A network failure (status 0) keeps the line the API client wrote. A service failure
+ * (status 500 and above) and a refusal with a code not in `LEARNER_COPY_CODES` show the
+ * plain line; the service message goes to the console for the operator. A throw that is
+ * not an `ApiError` shows the message it has, or the generic line when it has none.
+ */
+function failureLine(e: ApiError | { message?: string } | null): string {
+  if (e instanceof ApiError && e.status !== 0) {
+    if (e.status < 500 && e.code !== undefined && LEARNER_COPY_CODES.has(e.code)) return e.message;
+    console.error(`request failed: ${e.status} ${e.code}: ${e.message}`);
+    return REQUEST_FAILED_MESSAGE;
+  }
+  return e?.message || GENERIC_FAILURE_MESSAGE;
+}
+
 /** The code of a request for a session the day rollover closed. */
 export const SESSION_ROLLED_OVER = 'session_rolled_over';
 
 /** The line the learner sees when a new day closed the session on screen. */
 export const ROLLED_OVER_MESSAGE =
-  'A new day started, so a new session is open. Unsaved work on that question was set aside.';
+  'A new day started. Today\'s plan loads now. The answer you did not send is not saved.';
 
 /** The line a Retry gets when the screen moved past the request it would re-send. */
-export const RETRY_STALE_MESSAGE = 'That retry came too late. Continue from the screen.';
+export const RETRY_STALE_MESSAGE = 'The page moved on. Continue from here.';
 
 export type Call = <T, R = void>(
   fn: () => Promise<T>,
@@ -150,11 +187,8 @@ async function run<T, R>(
       toast(SESSION_EXPIRED_MESSAGE, { kind: 'info' });
       return undefined;
     }
-    // `.message` off ANY thrown value: a foreign throw still shows what it carries instead of
-    // collapsing to the generic line.
-    const message = (e as { message?: string } | null)?.message || GENERIC_FAILURE_MESSAGE;
-    toast(message, {
-      label: 'Retry',
+    toast(failureLine(e as ApiError | { message?: string } | null), {
+      label: RETRY_LABEL,
       onAction: () => {
         // THE RETRY GATE. This hook holds no view state, so the caller decides here whether
         // the request is still valid, and re-takes its lock in the same synchronous step.

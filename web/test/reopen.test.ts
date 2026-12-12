@@ -58,8 +58,9 @@ describe('frontierWaitText', () => {
     );
   });
 
-  it('falls back to the topic id', () => {
+  it('writes the sentence without a name, never with the topic id', () => {
     const wait = { topic: { id: 'frac', name: null }, until: at.toISOString() };
-    expect(frontierWaitText(wait, NOW)).toContain('frac opens again tomorrow');
+    expect(frontierWaitText(wait, NOW)).toContain('The lesson opens again tomorrow');
+    expect(frontierWaitText(wait, NOW)).not.toContain('frac');
   });
 });

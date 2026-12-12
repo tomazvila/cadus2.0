@@ -82,9 +82,10 @@ describe('scaffold: jsdom stubs', () => {
 });
 
 describe('scaffold: the empty app', () => {
-  it('mounts and renders its heading', () => {
-    render(<App />);
-    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Cadus');
+  it('mounts with no routed child and renders no placeholder text in the view', () => {
+    const { container } = render(<App />);
+    expect(container.textContent).toBe('');
+    expect(screen.getByRole('button', { name: 'Cadus' })).toBeTruthy();
   });
 
   it('reports zero axe violations', async () => {

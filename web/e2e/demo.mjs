@@ -59,12 +59,7 @@ async function main() {
     null,
     { timeout: 30000 },
   );
-  const readout = await run.text('.map-readout');
-  run.note(`map painted · ${await run.count('.map-canvas canvas')} canvases · readout="${readout}"`);
-  // The demo graph: two topics, one link, one mastered.
-  if (readout !== '2 topics · 1 links · 1 mastered') {
-    run.fail(`the map readout is "${readout}", not "2 topics · 1 links · 1 mastered"`);
-  }
+  run.note(`map painted · ${await run.count('.map-canvas canvas')} canvases`);
   await run.snap('map');
 
   await page.getByRole('button', { name: 'List view' }).click();
@@ -74,7 +69,7 @@ async function main() {
   if (rows !== 2) run.fail(`the accessible list holds ${rows} rows, not 2`);
   await run.snap('map-list');
 
-  await page.getByRole('button', { name: 'Back to dashboard' }).click();
+  await page.getByRole('button', { name: 'Back to the dashboard', exact: true }).click();
   await page.waitForSelector('.view-dashboard .primary-action', { timeout: 25000 });
 
   // --- a lesson: teach, then practise, and KaTeX must have run ---------------
@@ -94,8 +89,8 @@ async function main() {
   run.note(`practice problem ${first.position} · "${first.text}"`);
   await run.snap('lesson-practice');
   await checkMathRendered(run, '.problem-text', 'the problem statement');
-  if (first.position !== '1 / 4 · 3 left') {
-    run.fail(`the lesson opened at ${first.position}, not at 1 / 4 · 3 left`);
+  if (first.position !== 'Question 1 of 4') {
+    run.fail(`the lesson opened at ${first.position}, not at Question 1 of 4`);
   }
 
   // --- FAILURE 3: two serves in a row must serve the same problem -----------
@@ -136,12 +131,12 @@ async function main() {
   await page.waitForSelector('.problem-card .answer-input, .problem-card .answer-editor', { timeout: 25000 });
   const second = await run.text('.progress-count');
   run.note(`continued to ${second}`);
-  if (second !== '2 / 4 · 2 left') run.fail(`the second problem reads ${second}, not 2 / 4 · 2 left`);
+  if (second !== 'Question 2 of 4') run.fail(`the second problem reads ${second}, not Question 2 of 4`);
 
   // --- the placement: three ground rules, and no solution, ever --------------
   await home();
   await page.locator('.more-menu summary').click();
-  const placement = page.getByRole('button', { name: 'Starting questions again' });
+  const placement = page.getByRole('button', { name: 'Answer the starting questions again' });
   await placement.waitFor({ state: 'visible', timeout: 10000 });
   await placement.click();
   await page.waitForSelector('.view-diagnostic .intro-card', { timeout: 25000 });
@@ -150,7 +145,7 @@ async function main() {
   if (groundRules !== 3) run.fail(`P3: the intro lists ${groundRules} ground rules, not 3`);
   await run.snap('placement-intro');
 
-  await page.getByRole('button', { name: 'Start the questions' }).click();
+  await page.getByRole('button', { name: 'Answer the starting questions', exact: true }).click();
   await page.waitForSelector('.view-diagnostic .answer-input, .view-diagnostic .answer-editor', { timeout: 25000 });
   run.note(`probe 1 · "${await run.text('.problem-text')}"`);
   await typeAnswer(page, '5');

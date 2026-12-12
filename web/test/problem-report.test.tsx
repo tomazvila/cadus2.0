@@ -42,7 +42,7 @@ describe('submitted question reports', () => {
     const api = createDemoApi();
     api.taskReport = vi.fn().mockResolvedValue(completed);
     openReport(api);
-    fireEvent.change(screen.getByLabelText('What do you think is wrong? (optional)'), { target: { value: 'Factor pairs are valid.' } });
+    fireEvent.change(screen.getByLabelText('Your note (optional)'), { target: { value: 'Factor pairs are valid.' } });
     fireEvent.click(screen.getByRole('button', { name: 'Send report' }));
     await screen.findByText('The representation is valid.');
     expect(api.taskReport).toHaveBeenCalledWith('old-task', expect.objectContaining({
@@ -59,7 +59,7 @@ describe('submitted question reports', () => {
     openReport(api);
     fireEvent.click(screen.getByRole('button', { name: 'Send report' }));
     await screen.findByRole('alert');
-    fireEvent.click(screen.getByRole('button', { name: 'Retry sending report' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Send report again' }));
     await screen.findByText('The representation is valid.');
     expect(post.mock.calls[0][1]).toEqual(post.mock.calls[1][1]);
   });
@@ -72,12 +72,12 @@ describe('submitted question reports', () => {
     api.taskReport = post;
     openReport(api);
     fireEvent.click(screen.getByRole('button', { name: 'Send report' }));
-    await screen.findByRole('button', { name: 'Retry report' });
-    expect((screen.getByLabelText('What do you think is wrong? (optional)') as HTMLTextAreaElement).disabled).toBe(false);
-    fireEvent.click(screen.getByRole('button', { name: 'Retry report' }));
+    await screen.findByRole('button', { name: 'Send report again' });
+    expect((screen.getByLabelText('Your note (optional)') as HTMLTextAreaElement).disabled).toBe(false);
+    fireEvent.click(screen.getByRole('button', { name: 'Send report again' }));
     await screen.findByRole('alert');
-    expect((screen.getByLabelText('What do you think is wrong? (optional)') as HTMLTextAreaElement).disabled).toBe(true);
-    fireEvent.click(screen.getByRole('button', { name: 'Retry sending report' }));
+    expect((screen.getByLabelText('Your note (optional)') as HTMLTextAreaElement).disabled).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: 'Send report again' }));
     await screen.findByText('The representation is valid.');
     expect(post.mock.calls[0][1].request_id).not.toEqual(post.mock.calls[1][1].request_id);
     expect(post.mock.calls[1][1]).toEqual(post.mock.calls[2][1]);

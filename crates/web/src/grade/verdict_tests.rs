@@ -120,16 +120,12 @@ fn the_trailing_text_refusal_keeps_its_two_guidances() {
     let grade = deterministic_grade("13.5", "13.5 = the total", AnswerKind::Numeric);
     assert_eq!(
         grade.outcome.reason(),
-        Some(
-            "Enter only the final expression, without an equals sign. Put your steps in Show working."
-        )
+        Some("Enter only the final expression, without an equals sign.")
     );
     let grade = deterministic_grade("23", "9 R2 R3", AnswerKind::Numeric);
     assert_eq!(
         grade.outcome.reason(),
-        Some(
-            "I could not read the whole answer. Enter only the requested final answer; put your steps in Show working."
-        )
+        Some("I could not read the whole answer. Enter only the requested final answer.")
     );
 }
 

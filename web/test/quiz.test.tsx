@@ -13,7 +13,7 @@
  *
  * Every fixture is the frozen contract of `docs/reference/web-service-1.0-spec.md`
  * (`test/helpers/quiz.tsx`), so each assertion is a literal a reader checks by hand: the
- * clock `10:00`, the count `2 remaining`, the posted pairs of `problem_id` and `answer`.
+ * clock `10:00`, the count `Question 2 of 3`, the posted pairs of `problem_id` and `answer`.
  * This part holds the clock; `quiz.reveal.test.tsx` holds the reveal, the timeout, the
  * gate and the stale Retry.
  */
@@ -22,7 +22,7 @@ import { cleanup, screen } from '@testing-library/react';
 import { QUIZ_TIMEOUT_MESSAGE } from '@/views/Quiz';
 import { tick } from './helpers/timers';
 import {
-  QUIZ, Q, completed, mount, posted, receipt, remaining, stubApi, submitAnswer, timer, toasts,
+  QUIZ, Q, completed, mount, posted, progressCount, receipt, stubApi, submitAnswer, timer, toasts,
 } from './helpers/quiz';
 import type { ApiClient, PlanTask } from '@/api/types';
 
@@ -99,16 +99,16 @@ describe('QUIZ-budget: the whole-quiz clock', () => {
     await submitAnswer('7/12');
     await tick(30_000);
     expect(timer()!.textContent).toBe('9:30');
-    expect(remaining()!.textContent).toBe('2 remaining');
+    expect(progressCount()!.textContent).toBe('Question 2 of 3');
 
     // The map takes the screen: React unmounts the quiz, and Done mounts it again.
     cleanup();
     await mount({ api });
 
     // 30 seconds of the 600 are spent, and the serve numbers the live question 2 of 3, so
-    // one answer is in: `10:00` and `3 remaining` here are the map round trip as a reset.
+    // one answer is in: `10:00` and `Question 1 of 3` here are the map round trip as a reset.
     expect(timer()!.textContent).toBe('9:30');
-    expect(remaining()!.textContent).toBe('2 remaining');
+    expect(progressCount()!.textContent).toBe('Question 2 of 3');
     expect(taskServe).toHaveBeenCalledTimes(3);
   });
 
@@ -145,7 +145,7 @@ describe('QUIZ-budget: the whole-quiz clock', () => {
     await tick(1000);
     expect(timer()!.textContent).toBe('7:59');
     // The count on screen is server state too: question 2 of 3 means one answer is in.
-    expect(remaining()!.textContent).toBe('2 remaining');
+    expect(progressCount()!.textContent).toBe('Question 2 of 3');
   });
 
   it('QUIZ-budget: a reload after the budget ran out blank-fills at once', async () => {

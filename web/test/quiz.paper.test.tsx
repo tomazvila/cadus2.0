@@ -29,8 +29,8 @@ describe('the quiz control of a course with exam weights', () => {
     await mount({ api: stubApi({ getStatus: async () => WEIGHTED }) });
     await userEvent.click(screen.getByText(/^More/));
     expect(pressed('This course and the skills it builds on')).toBe('false');
-    expect(screen.getByRole('button', { name: 'Start Exam set 1: 2025 main paper' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Start exam set Mock paper' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Open Exam set 1: 2025 main paper' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Open exam set Mock paper' })).toBeTruthy();
   });
 
   it('shows neither for a course without exam weights', async () => {
@@ -46,7 +46,7 @@ describe('the quiz control of a course with exam weights', () => {
     const view = await mount({ api: stubApi({ getStatus: async () => WEIGHTED, startQuizRound }) });
     await userEvent.click(screen.getByText(/^More/));
     await userEvent.click(screen.getByRole('button', { name: 'This course and the skills it builds on' }));
-    await userEvent.click(screen.getByRole('button', { name: 'Continue' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Open the quiz' }));
     await waitFor(() => expect(view.onQuiz).toHaveBeenCalledTimes(1));
     expect(startQuizRound).toHaveBeenCalledWith(10, 'course_and_prereqs');
   });
@@ -56,7 +56,7 @@ describe('the quiz control of a course with exam weights', () => {
     const startQuizRound = vi.fn<ApiClient['startQuizRound']>().mockResolvedValue(reply);
     const view = await mount({ api: stubApi({ getStatus: async () => WEIGHTED, startQuizRound }) });
     await userEvent.click(screen.getByText(/^More/));
-    await userEvent.click(screen.getByRole('button', { name: 'Start exam set Mock paper' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Open exam set Mock paper' }));
     await waitFor(() => expect(view.onQuiz).toHaveBeenCalledTimes(1));
     expect(startQuizRound).toHaveBeenCalledWith(0, 'paper', 'set2');
   });
@@ -70,7 +70,7 @@ describe('the words of a round', () => {
     expect(roundPlace({ scope: 'paper', course_name: 'Maths', set_name: 'Mock paper' })).toBe('Mock paper');
     expect(roundPlace({ scope: 'paper', course_name: 'Maths', form: 'Set 3' })).toBe('Set 3');
     expect(paperScoreLine(31.67, 59, 53.67)).toBe('31.67 of 59 points (53.67%)');
-    expect(startSetLabel(null, 'set9')).toBe('Start exam set set9');
+    expect(startSetLabel(null)).toBe('Open exam set');
   });
 });
 
@@ -84,7 +84,7 @@ describe('the result screen of a paper', () => {
       }),
     });
     render(<QuizResults api={api} taskId="t" onUnauthorized={vi.fn()} />);
-    await userEvent.click(screen.getByRole('button', { name: 'Review results' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Show my results' }));
     expect(await screen.findByText('31.67 of 59 points (53.67%)')).toBeTruthy();
     expect(screen.getByText('Your quiz result: 20 questions, Mock paper')).toBeTruthy();
     expect(screen.queryByText(/of marked answers right/)).toBeNull();
@@ -107,8 +107,8 @@ describe('the two parts of an exam form', () => {
   it('shows part I before part II, each with its state', async () => {
     await mount({ api: stubApi({ getStatus: async () => TWO_PARTS }) });
     await userEvent.click(screen.getByText(/^More/));
-    const one = screen.getByRole('button', { name: 'Start Exam set 1: 2025 main paper, part I' });
-    const two = screen.getByRole('button', { name: 'Start Exam set 1: 2025 main paper, part II' });
+    const one = screen.getByRole('button', { name: 'Open Exam set 1: 2025 main paper, part I' });
+    const two = screen.getByRole('button', { name: 'Open Exam set 1: 2025 main paper, part II' });
     expect(one.compareDocumentPosition(two) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(screen.getByText('Not started yet.')).toBeTruthy();
     expect(screen.getByText('Last paper: 41 of 60 points. Aim for 57 or more.')).toBeTruthy();
@@ -119,13 +119,13 @@ describe('the two parts of an exam form', () => {
     const startQuizRound = vi.fn<ApiClient['startQuizRound']>().mockResolvedValue(reply);
     const view = await mount({ api: stubApi({ getStatus: async () => TWO_PARTS, startQuizRound }) });
     await userEvent.click(screen.getByText(/^More/));
-    await userEvent.click(screen.getByRole('button', { name: 'Start Exam set 1: 2025 main paper, part I' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Open Exam set 1: 2025 main paper, part I' }));
     await waitFor(() => expect(view.onQuiz).toHaveBeenCalledTimes(1));
     expect(startQuizRound).toHaveBeenCalledWith(0, 'paper', 'vbe-set1-2025-main-i');
   });
 
   it('does not repeat a part that the set name already holds', () => {
-    expect(startSetLabel('Mock paper, part II', 'x', 2)).toBe('Start exam set Mock paper, part II');
+    expect(startSetLabel('Mock paper, part II', 2)).toBe('Open exam set Mock paper, part II');
   });
 
   it('names a state a stranger can predict', () => {
@@ -147,7 +147,7 @@ describe('the exam line of a result', () => {
   it('shows the exam score above the points of the paper', async () => {
     const line = 'Exam points 73 of 100. Score 78.';
     render(<QuizResults api={result({ part: 2, part_points: 40, part_of: 60, exam_points: 73, score: 78, passed: true, line })} taskId="t" onUnauthorized={vi.fn()} />);
-    await userEvent.click(screen.getByRole('button', { name: 'Review results' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Show my results' }));
     const exam = await screen.findByText(line);
     const points = screen.getByText('54 of 60 points (90%)');
     expect(exam.compareDocumentPosition(points) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
@@ -156,7 +156,7 @@ describe('the exam line of a result', () => {
   it('names the open part when one part is done', async () => {
     const line = 'Part I: 38 of 40 points. Part II is still open.';
     render(<QuizResults api={result({ part: 1, part_points: 38, part_of: 40, open_part: 2, line })} taskId="t" onUnauthorized={vi.fn()} />);
-    await userEvent.click(screen.getByRole('button', { name: 'Review results' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Show my results' }));
     expect(await screen.findByText(line)).toBeTruthy();
   });
 
@@ -169,7 +169,7 @@ describe('the exam line of a result', () => {
       }),
     });
     render(<QuizResults api={api} taskId="t" onUnauthorized={vi.fn()} />);
-    await userEvent.click(screen.getByRole('button', { name: 'Review results' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Show my results' }));
     await screen.findByText('30 of 60 points (50%)');
     expect(document.querySelector('.exam-line')).toBeNull();
   });

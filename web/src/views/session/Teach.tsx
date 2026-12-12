@@ -67,7 +67,7 @@ export function Teach({ task, instruction, onContinue, onCheck }: TeachProps) {
 
   return (
     <>
-      <TeachHeader task={task} badge={showExample ? 'Worked example' : 'Try first'} />
+      <TeachHeader task={task} />
 
       <div className="card teach-card">
         {tryFirst && onCheck ? (
@@ -89,7 +89,7 @@ export function Teach({ task, instruction, onContinue, onCheck }: TeachProps) {
             <ReadingFold reading={instruction.reading} />
             {canPractise ? (
               <button ref={buttonRef} type="button" className="btn btn-primary" onClick={onContinue}>
-                Start practice ▸
+                Start practice
               </button>
             ) : null}
           </>
@@ -103,7 +103,7 @@ export function Teach({ task, instruction, onContinue, onCheck }: TeachProps) {
 export function SecondExampleFold({ example }: { example: TeachResponse['second_example'] }) {
   if (!example) return null;
   return (
-    <DepthFold label="A second example: what a result means" closed>
+    <DepthFold label="A second example" closed>
       <WorkedExample example={example} />
     </DepthFold>
   );
@@ -133,17 +133,14 @@ export function WorkedFold({ taskType, example }: { taskType: string; example: T
   );
 }
 
-function TeachHeader({ task, badge }: { task: PlanTask; badge: string }) {
+function TeachHeader({ task }: { task: PlanTask }) {
   const { topic } = task;
   return (
     <div className="task-header">
       <div className="task-meta">
-        <Chip className="chip-lesson">{task.task_type === 'multi-step' ? 'getting ready for a mixed problem' : 'lesson'}</Chip>
-        <h1 className="h-screen topic-name"><MathName>{topic?.name || topic?.id || 'Lesson'}</MathName></h1>
+        <Chip className="chip-lesson">{task.task_type === 'multi-step' ? 'Getting ready for a mixed problem' : 'Lesson'}</Chip>
+        <h1 className="h-screen topic-name"><MathName>{topic?.name || 'Lesson'}</MathName></h1>
         {topic?.module ? <span className="topic-module">{topic.module}</span> : null}
-      </div>
-      <div className="task-right">
-        <span className="teach-badge">{badge}</span>
       </div>
     </div>
   );
@@ -196,7 +193,7 @@ function TryFirstPanel({ tryFirst, onCheck, onDone }: { tryFirst: TryFirst; onCh
       <MathBlock className="teach-problem">{tryFirst.problem}</MathBlock>
       {reply === null ? (
         <>
-          <p className="teach-note muted">Give it your best shot. It does not count toward anything.</p>
+          <p className="teach-note muted">This attempt changes no score or progress.</p>
           <AnswerInput ref={answerRef} choices={tryFirst.choices} disabled={busy} onSubmit={() => { void submit(); }} />
           <TypedSubmit choices={tryFirst.choices} busy={busy} disabled={busy} onClick={() => { void submit(); }}>
             Check my attempt
@@ -213,9 +210,9 @@ function TryResult({ reply }: { reply: TryReply | 'failed' }) {
   if (reply === 'failed') {
     return <p className="teach-note muted" role="status">Your attempt could not be checked. Read on.</p>;
   }
-  let verdict = 'Not this time. That is fine.';
-  if (reply.correct) verdict = 'You got it.';
-  else if (reply.outcome === 'ungraded') verdict = 'That answer could not be checked automatically.';
+  let verdict = 'Not correct. The answer and the method are below.';
+  if (reply.correct) verdict = 'Correct.';
+  else if (reply.outcome === 'ungraded') verdict = 'That answer could not be marked.';
   return (
     <div className="teach-result" role="status">
       <p className={`teach-verdict ${reply.correct ? 'is-right' : 'is-other'}`}>{verdict}</p>

@@ -285,10 +285,10 @@ fn format_guidance(expected: &str, answer: &str, reason: &str) -> String {
         }
         "trailing text after the answer" | "a disjunction branch has trailing text" => {
             if answer.contains('=') && !expected.contains('=') {
-                "Enter only the final expression, without an equals sign. Put your steps in Show working."
+                "Enter only the final expression, without an equals sign."
                     .to_string()
             } else {
-                "I could not read the whole answer. Enter only the requested final answer; put your steps in Show working."
+                "I could not read the whole answer. Enter only the requested final answer."
                     .to_string()
             }
         }
@@ -297,7 +297,7 @@ fn format_guidance(expected: &str, answer: &str, reason: &str) -> String {
             "The answer is too long \u{2014} keep it under {MAX_ANSWER_CHARS} characters."
         ),
         "the answer kind is not decidable" => {
-            "Enter the final answer as one number or expression, for example 12. Put the steps in Show working."
+            "Enter the final answer as one number or expression, for example 12."
                 .to_string()
         }
         "a character outside the grammar"
@@ -341,7 +341,7 @@ fn format_guidance(expected: &str, answer: &str, reason: &str) -> String {
                 .to_string()
         }
         "arithmetic on a labeled value" => {
-            "Enter the value alone, without a label like x =. Put any working in Show working."
+            "Enter the value alone, without a label like x =."
                 .to_string()
         }
         "arithmetic on a quantity" | "a quantity whose value is not a number" => {
@@ -427,7 +427,7 @@ fn bucket_guidance(expected: &str, reason: &str) -> String {
         || reason.contains("past the")
         || reason.contains("outside the")
     {
-        return "That answer is more than the checker can read at once. Simplify it, and enter one short final value \u{2014} a number or a compact power, for example 2^8."
+        return "That answer is too large to read at once. Simplify it, and enter one short final value \u{2014} a number or a compact power, for example 2^8."
             .to_string();
     }
     if reason.contains("authored")
@@ -441,7 +441,7 @@ fn bucket_guidance(expected: &str, reason: &str) -> String {
         || reason.contains("quotient contract")
         || reason.contains("item has no deterministic")
     {
-        return "This answer could not be marked automatically, and the problem itself may be at fault. Re-enter it as one simple value \u{2014} a number or a short expression \u{2014} and if it still reads as not marked, your teacher will look at it."
+        return "This answer could not be marked, and the problem itself may be at fault. Re-enter it as one simple value \u{2014} a number or a short expression \u{2014} and if it is still not marked, press Report this question."
             .to_string();
     }
     unreadable_guidance(expected)

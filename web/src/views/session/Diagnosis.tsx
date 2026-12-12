@@ -14,12 +14,10 @@
  * undecidable kind with no template diagnosis — and the honest rendering of "no explanation
  * is owed" is no panel, not an empty box that says so.
  *
- * The tags here are the DIAGNOSIS's tags, from `content_store`, from the checker rule, or from
- * the worker's vocabulary filter. The tags above are the checker's deterministic ones. Two sources, two
- * rows, and neither is derived from the other (trap T3).
+ * The error tags of the diagnosis are internal words with no learner name, so the panel
+ * shows the prose only.
  */
 import { MathBlock } from '@/components/MathBlock';
-import { Chip } from '@/components/primitives';
 import type { DiagnosisField } from '@/api/types';
 import { useDiagnosisJob, type DiagnosisStore } from './useDiagnosis';
 
@@ -55,18 +53,8 @@ export function Diagnosis({ store, field }: DiagnosisProps) {
       ) : null}
 
       {state.status === 'ready' ? (
-        <>
-          {state.error_tags.length ? (
-            <div className="error-tags">
-              <span className="error-tags-label">Kind of mistake:</span>
-              {state.error_tags.map((tag) => (
-                <Chip key={tag} className="chip-tag">{tag}</Chip>
-              ))}
-            </div>
-          ) : null}
-          {/* Model-authored prose, through the same escape-then-KaTeX path as a problem. */}
-          <MathBlock className="diagnosis-prose">{String(state.prose)}</MathBlock>
-        </>
+        // Model-authored prose, through the same escape-then-KaTeX path as a problem.
+        <MathBlock className="diagnosis-prose">{String(state.prose)}</MathBlock>
       ) : null}
     </div>
   );

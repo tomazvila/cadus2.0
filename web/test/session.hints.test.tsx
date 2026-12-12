@@ -25,16 +25,16 @@ describe('HintPanel', () => {
     render(<HintPanel hints={[]} referenceLesson={lesson} hintsAvailable taskType="review" />);
     const notes = [...document.querySelectorAll('.reference-lesson')].map((n) => n.textContent);
     expect(notes).toEqual([
-      'Still stuck? Read the lesson “Fractions” again, then answer as well as you can.',
+      'Still stuck? Read the lesson again, then answer as well as you can.',
     ]);
-    expect(screen.queryByRole('button', { name: /Open the lesson/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Read the lesson text/ })).toBeNull();
   });
 
   it('opens the reference lesson by its topic id', () => {
     const onRead = vi.fn();
     const lesson = { topic: 'fractions', name: 'Fractions' };
     render(<HintPanel hints={[]} referenceLesson={lesson} hintsAvailable taskType="review" onRead={onRead} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Open the lesson “Fractions”' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Read the lesson text: Fractions' }));
     expect(onRead).toHaveBeenCalledWith('fractions');
   });
 

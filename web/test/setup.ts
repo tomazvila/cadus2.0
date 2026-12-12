@@ -377,6 +377,9 @@ beforeEach(() => {
   // rejection reaches the field, which logs it once with console.error. That log is allowed
   // here by its message; only `editor.test.tsx` asserts on the log itself.
   allowConsoleError(/the math editor is off in this test/);
+  // `useCall` shows a plain line for a service failure and writes the service message to
+  // console.error for the operator. Only `call.test.tsx` asserts on that log.
+  allowConsoleError(/^request failed: \d+ /);
   resetMathEditorLoader(() => Promise.reject(new Error('the math editor is off in this test')));
   document.head.innerHTML = '';
   // The document shell index.html provides. Boot resolves all three by id, so a bare body

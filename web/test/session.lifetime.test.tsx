@@ -37,7 +37,7 @@ describe('the view lifetime', () => {
     await mountStrict(stubApi({ taskServe, taskTeach }), planOf(LESSON));
     expect(taskTeach).toHaveBeenCalledTimes(1);
     expect(taskServe).not.toHaveBeenCalled();
-    expect(screen.getByText('Worked example')).toBeTruthy();
+    expect(screen.getByText('Example')).toBeTruthy();
   });
 
   it('paints no plan that lands after the view left', async () => {
@@ -101,13 +101,13 @@ describe('the plan edges', () => {
     });
 
     await submitAnswer('3/4');
-    await press('Continue →');
+    await press('Continue');
     expect(getPlan).toHaveBeenCalledTimes(1);
     expect(taskServe.mock.calls.map(([id]) => id)).toEqual(['t-review', 't-second']);
     expect(sessionEnd).not.toHaveBeenCalled();
 
     await submitAnswer('3/4');
-    await press('Continue →');
+    await press('Continue');
     expect(getPlan).toHaveBeenCalledTimes(2);
     expect(sessionEnd).toHaveBeenCalledTimes(1);
     expect(screen.getByText('Done for now')).toBeTruthy();
@@ -119,7 +119,7 @@ describe('the plan edges', () => {
       api: stubApi({ getPlan: async () => planOf(), sessionEnd, taskAnswer: async () => remediated() }),
     });
     await submitAnswer('3/4');
-    await press('Continue →');
+    await press('Continue');
     expect(sessionEnd).toHaveBeenCalledTimes(1);
     expect(screen.getByText('Done for now')).toBeTruthy();
   });
@@ -132,13 +132,13 @@ describe('the plan edges', () => {
       }),
     });
     await submitAnswer('3/4');
-    await press('Continue →');
+    await press('Continue');
     expect(screen.getByText('Done for now')).toBeTruthy();
     expect(screen.getByText('Your work is saved. The summary did not load.')).toBeTruthy();
   });
 
   it.each([
-    [{ course_complete: true }, 'Course complete. Join your next course to keep going.'],
+    [{ course_complete: true }, 'Course complete. Start your next course from the dashboard.'],
     [{ frontier_wait: WAIT }, frontierWaitText(WAIT)],
   ])('says which empty the plan is: %o', async (over, line) => {
     await mount({ plan: { ...planOf(), ...over } });
@@ -148,7 +148,7 @@ describe('the plan edges', () => {
   it('says everything planned is done when the server closed every task', async () => {
     const done = { ...REVIEW, progress: { answered: 3, done: true } };
     await mount({ plan: planOf(done) });
-    expect(screen.getByText('Everything planned for today is done. Nice work.')).toBeTruthy();
+    expect(screen.getByText('Everything planned for today is done.')).toBeTruthy();
   });
 });
 
@@ -161,14 +161,14 @@ describe('the gate under two events in one tick', () => {
     });
     await submitAnswer('3/4');
 
-    const next = screen.getByRole('button', { name: 'Next problem →' });
+    const next = screen.getByRole('button', { name: 'Next problem' });
     next.dispatchEvent(new MouseEvent('click', { bubbles: true }));
     next.dispatchEvent(new MouseEvent('click', { bubbles: true }));
     await act(async () => {});
 
     // ONE re-serve: the second click found the gate shut.
     expect(taskServe).toHaveBeenCalledTimes(2);
-    expect(progressCount()).toBe('2 / 3 · 1 left');
+    expect(progressCount()).toBe('Question 2 of 3');
   });
 });
 
@@ -177,7 +177,7 @@ describe('the Retry that proceeds', () => {
     const taskAnswer = vi.fn<ApiClient['taskAnswer']>(flakyOnce(() => graded({ next: null })));
     await mount({ api: stubApi({ taskAnswer }) });
     await submitAnswer('3/4');
-    expect(toasts()[0].label).toBe('Retry');
+    expect(toasts()[0].label).toBe('Try again');
 
     await pressRetry();
     expect(taskAnswer).toHaveBeenCalledTimes(2);
@@ -199,15 +199,15 @@ describe('the payload shapes', () => {
     expect(document.querySelector('.timer')).toBeNull();
   });
 
-  it('names a topic by its id when it carries no name, and no module without one', async () => {
+  it('names a topic with no name as Practice, never by its id, and no module without one', async () => {
     await mount({
       plan: planOf({ ...REVIEW, task_type: 'drill', topic: { id: 'fractions', name: null, module: '' } }),
     });
-    expect(document.querySelector('.topic-name')!.textContent).toBe('fractions');
+    expect(document.querySelector('.topic-name')!.textContent).toBe('Practice');
     expect(document.querySelector('.topic-module')).toBeNull();
   });
 
-  it('teaches a lesson with no topic under the word Lesson, and a nameless one under its id', async () => {
+  it('teaches a lesson with no topic, and a nameless one, under the word Lesson', async () => {
     const taskTeach = vi.fn<ApiClient['taskTeach']>(async () => TEACHING);
     const view = await mount({ plan: planOf({ ...LESSON, topic: null }), api: stubApi({ taskTeach }) });
     expect(document.querySelector('.topic-name')!.textContent).toBe('Lesson');
@@ -219,7 +219,7 @@ describe('the payload shapes', () => {
       plan: planOf({ ...LESSON, topic: { id: 'fractions', name: null, module: 'Arithmetic' } }),
       api: stubApi({ taskTeach }),
     });
-    expect(document.querySelector('.topic-name')!.textContent).toBe('fractions');
+    expect(document.querySelector('.topic-name')!.textContent).toBe('Lesson');
     expect(document.querySelector('.topic-module')!.textContent).toBe('Arithmetic');
   });
 

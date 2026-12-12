@@ -2,7 +2,7 @@
  * The timed quiz control (D-QZ1): a length, a scope, and one button.
  *
  * A course with exam weights also offers the skills below it, and one start button for each exam set.
- * The number buttons set a size. They are not an answer menu. A press on "Continue"
+ * The number buttons set a size. They are not an answer menu. A press on "Open the quiz"
  * starts the session, asks the service for the round, and opens the quiz on its ready card.
  * The clock does not start there. No button here is a primary action (W-C2): the dashboard
  * keeps exactly one `.btn-primary`.
@@ -61,7 +61,7 @@ export function QuizRoundControl({ api, call, courseName, examSets, onStarted }:
 
   return (
     <div className="quiz-round-control">
-      <h3 className="more-heading">Timed quiz</h3>
+      <h3 className="more-heading">Quiz</h3>
       <p className="auth-label" id="quiz-length-label">How many questions</p>
       <div className="more-actions" role="group" aria-labelledby="quiz-length-label">
         {LENGTHS.map((value) => (
@@ -110,10 +110,9 @@ export function QuizRoundControl({ api, call, courseName, examSets, onStarted }:
           type="button"
           className="btn"
           disabled={busy}
-          title="You see the number of questions and the target time before the clock starts."
           onClick={() => { void show(); }}
         >
-          Continue
+          Open the quiz
         </button>
       </div>
       {examSets === undefined || examSets.length === 0 ? null : (
@@ -126,10 +125,9 @@ export function QuizRoundControl({ api, call, courseName, examSets, onStarted }:
                   type="button"
                   className="btn"
                   disabled={busy}
-                  title="You see the number of questions and the target time before the clock starts."
                   onClick={() => { void show(set.id); }}
                 >
-                  {startSetLabel(set.name, set.id, set.part)}
+                  {startSetLabel(set.name, set.part)}
                 </button>
                 {set.part === undefined ? null : (
                   <p className="auth-label">{setStateLine(set.points, set.max_points, set.target_points)}</p>

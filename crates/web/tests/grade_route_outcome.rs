@@ -112,7 +112,7 @@ async fn a_multi_step_answer_reaches_the_checker_and_is_ungraded() {
         // refusal names what to type, the way the unit refusals do (H-1).
         assert_eq!(
             body["reason"],
-            "Enter the final answer as one number or expression, for example 12. Put the steps in Show working."
+            "Enter the final answer as one number or expression, for example 12."
         );
         assert!(body.get("correct").is_none(), "{body}");
         holds_an_outcome(&body);

@@ -48,8 +48,8 @@ describe('what a fresh problem clears', () => {
     await hintWithReference();
 
     await submitAnswer('3/4');
-    await press('Next problem →');
-    expect(progressCount()).toBe('2 / 3 · 1 left');
+    await press('Next problem');
+    expect(progressCount()).toBe('Question 2 of 3');
     expect(hints()).toBe(0);
     expect(document.querySelector('.reference-lesson')).toBeNull();
   });
@@ -66,7 +66,7 @@ describe('what a fresh problem clears', () => {
     await hintWithReference();
 
     await submitAnswer('3/4');
-    await press('Next problem →');
+    await press('Next problem');
     expect(taskServe).toHaveBeenCalledTimes(2);
     expect(hints()).toBe(0);
     expect(document.querySelector('.reference-lesson')).toBeNull();
@@ -79,11 +79,11 @@ describe('what a fresh problem clears', () => {
     await mount({ api: stubApi({ taskAnswer }) });
 
     await submitAnswer('3/4');
-    expect(screen.getByText('Make it stick')).toBeTruthy();
+    expect(screen.getByText('Solve it again without a hint')).toBeTruthy();
     await submitAnswer('17/23');
-    await press('Next problem →');
-    expect(progressCount()).toBe('2 / 3 · 1 left');
-    expect(screen.queryByText('Make it stick')).toBeNull();
+    await press('Next problem');
+    expect(progressCount()).toBe('Question 2 of 3');
+    expect(screen.queryByText('Solve it again without a hint')).toBeNull();
     expect(document.querySelector('.feedback')).toBeNull();
   });
 
@@ -91,8 +91,8 @@ describe('what a fresh problem clears', () => {
     const taskServe = vi.fn<ApiClient['taskServe']>(async () => P(1));
     await mount({ api: stubApi({ taskServe }) });
     await submitAnswer('3/4');
-    await press('Next problem →');
-    expect(progressCount()).toBe('2 / 3 · 1 left');
+    await press('Next problem');
+    expect(progressCount()).toBe('Question 2 of 3');
     expect(taskServe).toHaveBeenCalledTimes(1);
   });
 });
@@ -108,7 +108,7 @@ describe('the screens before the card', () => {
 
   it('says nothing is due for a plan with no task at all', async () => {
     await mount({ plan: planOf() });
-    expect(screen.getByText('Nothing is due right now. Come back later.')).toBeTruthy();
+    expect(screen.getByText('Nothing is due right now.')).toBeTruthy();
   });
 
   it('marks the worked example busy once the learner asks to practise', async () => {
@@ -119,10 +119,10 @@ describe('the screens before the card', () => {
     });
     expect(section().getAttribute('aria-busy')).toBe('false');
     await press(/practice/);
-    expect(screen.getByText('Worked example')).toBeTruthy();
+    expect(screen.getByText('Example')).toBeTruthy();
     expect(section().getAttribute('aria-busy')).toBe('true');
     await act(async () => { serve.release(P(1)); });
-    expect(progressCount()).toBe('1 / 3 · 2 left');
+    expect(progressCount()).toBe('Question 1 of 3');
   });
 
   it.each([
@@ -136,8 +136,8 @@ describe('the screens before the card', () => {
     });
     await press(/practice/);
     await submitAnswer('3/4');
-    await press('Next problem →');
-    expect(progressCount()).toBe('2 / 3 · 1 left');
+    await press('Next problem');
+    expect(progressCount()).toBe('Question 2 of 3');
     expect(taskTeach).toHaveBeenCalledTimes(1);
   });
 });
@@ -151,7 +151,7 @@ describe('the plan cursor', () => {
       api: stubApi({ taskServe, sessionEnd, taskAnswer: async () => passed() }),
     });
     await submitAnswer('3/4');
-    await press('Continue →');
+    await press('Continue');
     expect(taskServe.mock.calls.map(([id]) => id)).toEqual(['t-review', 't-second']);
     expect(sessionEnd).not.toHaveBeenCalled();
   });
@@ -166,7 +166,7 @@ describe('the plan cursor', () => {
       api: stubApi({ taskServe, taskAnswer: async () => passed() }),
     });
     await submitAnswer('3/4');
-    await press('Continue →');
+    await press('Continue');
 
     // The next task starts with a loading screen and no question from the completed task.
     expect(screen.getByText('Getting your next problem…')).toBeTruthy();
@@ -192,12 +192,12 @@ describe('the plan cursor', () => {
       }),
     });
     await submitAnswer('3/4');
-    await press('Continue →');
+    await press('Continue');
     expect(taskServe.mock.calls.map(([id]) => id)).toEqual(['t-review', 't-remedial']);
 
     // The remedial task passes with nothing to remediate: no second plan, and the close.
     await submitAnswer('3/4');
-    await press('Continue →');
+    await press('Continue');
     expect(getPlan).toHaveBeenCalledTimes(1);
     expect(sessionEnd).toHaveBeenCalledTimes(1);
   });
@@ -216,9 +216,9 @@ describe('the plan cursor', () => {
       }),
     });
     await submitAnswer('3/4');
-    await press('Continue →');
+    await press('Continue');
     await submitAnswer('3/4');
-    await press('Continue →');
+    await press('Continue');
     expect(taskServe.mock.calls.map(([id]) => id)).toEqual(['t-review', 't-second', 't-third']);
   });
 
@@ -253,7 +253,7 @@ describe('the wrap-up', () => {
     expect(screen.getByText('Done for now')).toBeTruthy();
     // The three numbers of the receipt, and the focus on the one way out.
     expect(Array.from(document.querySelectorAll('.stat-value')).map((s) => s.textContent)).toEqual(['+10', '5', '3']);
-    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Back to dashboard' }));
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Back to the dashboard' }));
   });
 });
 
@@ -268,15 +268,15 @@ describe('the verdict waits for the learner', () => {
     await submitAnswer('1/2');
     // Nothing moves the learner off the verdict by itself.
     await act(async () => { vi.advanceTimersByTime(5000); });
-    expect(progressCount()).toBe('1 / 3 · 2 left');
-    await press('Next problem →');
-    expect(progressCount()).toBe('2 / 3 · 1 left');
+    expect(progressCount()).toBe('Question 1 of 3');
+    await press('Next problem');
+    expect(progressCount()).toBe('Question 2 of 3');
 
     await submitAnswer('2/2');
     await act(async () => { vi.advanceTimersByTime(5000); });
-    expect(progressCount()).toBe('2 / 3 · 1 left');
-    await press('Next problem →');
-    expect(progressCount()).toBe('3 / 3 · last one');
+    expect(progressCount()).toBe('Question 2 of 3');
+    await press('Next problem');
+    expect(progressCount()).toBe('Question 3 of 3');
   });
 
   it('never moves on a miss, and never for a verdict with no next problem', async () => {
@@ -288,11 +288,11 @@ describe('the verdict waits for the learner', () => {
     await mount({ api: stubApi({ taskAnswer, sessionEnd }) });
     await submitAnswer('3/4');
     await act(async () => { vi.advanceTimersByTime(5000); });
-    expect(progressCount()).toBe('1 / 3 · 2 left');
-    expect(screen.getByText('Not quite')).toBeTruthy();
+    expect(progressCount()).toBe('Question 1 of 3');
+    expect(screen.getByText('Not correct')).toBeTruthy();
 
     // A correct answer with nothing in hand waits for the learner as well.
-    await press('Next problem →');
+    await press('Next problem');
     await submitAnswer('1');
     await act(async () => { vi.advanceTimersByTime(5000); });
     expect(screen.getByText('Correct')).toBeTruthy();
@@ -361,7 +361,7 @@ describe('the card', () => {
     expect(timer().textContent).toBe('0:08');
 
     // The next problem starts a fresh second: half of the old one does not carry over.
-    await press('Next problem →');
+    await press('Next problem');
     await act(async () => { vi.advanceTimersByTime(600); });
     expect(timer().textContent).toBe('0:10');
     await act(async () => { vi.advanceTimersByTime(400); });
@@ -402,6 +402,6 @@ describe('the worked example', () => {
     button.dispatchEvent(new MouseEvent('click', { bubbles: true }));
     await act(async () => {});
     expect(taskServe).toHaveBeenCalledTimes(1);
-    expect(progressCount()).toBe('1 / 3 · 2 left');
+    expect(progressCount()).toBe('Question 1 of 3');
   });
 });

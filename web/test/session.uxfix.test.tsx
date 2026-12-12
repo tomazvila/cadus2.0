@@ -9,11 +9,11 @@ import type { IntegratedApi, IntegratedProblem } from '@/api/types';
 const STEPS = { ...TEACHING, worked_example: { problem: 'Simplify four sixths.', steps: ['Divide by 2.'] } };
 
 describe('the lesson header', () => {
-  it('has one h1 with the topic name, and a Save & exit button with its reassurance in text', async () => {
+  it('has one h1 with the topic name, and a Save & exit button with no note under it', async () => {
     await mount();
     expect(document.querySelectorAll('h1').length).toBe(1);
     expect(screen.getByRole('button', { name: 'Save & exit' })).toBeTruthy();
-    expect(screen.getByText('Your work is saved.')).toBeTruthy();
+    expect(screen.queryByText('Your work is saved.')).toBeNull();
   });
 
   it('offers How to type answers as one plain button', async () => {
@@ -26,7 +26,7 @@ describe('the lesson header', () => {
 describe('the lesson practice', () => {
   it('folds the worked example above the answer field', async () => {
     await mount({ plan: planOf(LESSON), api: stubApi({ taskTeach: async () => STEPS, taskServe: async () => P(1) }) });
-    await press('Start practice ▸');
+    await press('Start practice');
     const fold = document.querySelector('details.worked-fold') as HTMLDetailsElement;
     expect(fold.open).toBe(false);
     expect(fold.querySelector('summary')!.textContent).toBe('Show the worked example');
@@ -45,11 +45,12 @@ describe('the verdict panel', () => {
     expect(screen.queryByText(/An unfinished lesson comes back next time/)).toBeNull();
   });
 
-  it('shows the stop note and the label of the mistake kinds on a miss', async () => {
+  it('shows the stop note and no error tag on a miss', async () => {
     await mount({ api: stubApi({ taskAnswer: async () => graded({ correct: false, error_tags: ['sign'] }) }) });
     await submitAnswer('3/4');
     expect(screen.getByText(/An unfinished lesson comes back next time/)).toBeTruthy();
-    expect(screen.getByText('Kind of mistake:')).toBeTruthy();
+    expect(screen.queryByText('Kind of mistake:')).toBeNull();
+    expect(screen.queryByText('sign')).toBeNull();
   });
 
   it('never calls a correct answer after a hint perfect', async () => {

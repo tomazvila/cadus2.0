@@ -14,7 +14,9 @@ it('shows Not marked and hides provider reason, expected answer, and solution', 
   await answerFirst({ diag: stubDiag({ diagAnswer: async () => payload }) });
   expect(document.querySelector('.feedback-ungraded .feedback-title')!.textContent).toBe('Not marked');
   expect(document.querySelector('.feedback-incorrect')).toBeNull();
-  expect(document.querySelector('.feedback-mark')!.textContent).toBe('—');
+  // The mark is the question glyph of the lesson panel: a hidden picture, no text.
+  expect(document.querySelector('.feedback-mark')!.textContent).toBe('');
+  expect(document.querySelector('.feedback-mark svg circle')).not.toBeNull();
   expect(document.body.textContent).not.toContain('Private parser detail');
   expect(document.body.textContent).not.toContain('The answer is 7');
 });

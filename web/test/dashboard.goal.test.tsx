@@ -19,14 +19,14 @@ describe('the daily goal control', () => {
   it('holds the heading and five presets in the More menu', async () => {
     await mount();
     const menu = openMenu();
-    expect(within(menu).getByRole('heading', { name: 'Your daily goal' })).toBeTruthy();
-    expect(within(menu).getByText('Daily goal: 40 points.')).toBeTruthy();
+    expect(within(menu).getByRole('heading', { name: 'Your daily goal: 40 points' })).toBeTruthy();
+    expect(within(menu).queryByText('Daily goal: 40 points.')).toBeNull();
     for (const value of ['10', '20', '40', '60', '100']) {
       expect(within(menu).getByRole('button', { name: `${value} points a day` })).toBeTruthy();
     }
     expect(within(menu).getByRole('button', { name: '40 points a day' }).getAttribute('aria-pressed')).toBe('true');
     expect(within(menu).getByRole('button', { name: '60 points a day' }).getAttribute('aria-pressed')).toBe('false');
-    expect(screen.getByText('More: goal, map, proofs, quiz, data')).toBeTruthy();
+    expect(screen.getByText('More: goal, map, proofs, quiz, results, data')).toBeTruthy();
     expect(primaries()).toHaveLength(1);
   });
 
@@ -43,7 +43,8 @@ describe('the daily goal control', () => {
       expect(screen.getByRole('heading', { name: '12 / 60 points today' })).toBeTruthy());
     expect(setXpGoal).toHaveBeenCalledTimes(1);
     expect(setXpGoal).toHaveBeenCalledWith(60);
-    expect(document.querySelector('.stat-value.accent, .accent .stat-value')?.textContent).toBe('4');
+    expect(screen.getByText('48 more points today keep your streak at 4 days.')).toBeTruthy();
+    expect(within(menu).getByRole('heading', { name: 'Your daily goal: 60 points' })).toBeTruthy();
     expect(toastStore.getSnapshot().map((t) => t.message)).toContain(
       'Goal set to 60 points a day. Your streak counts the days that reach it.',
     );

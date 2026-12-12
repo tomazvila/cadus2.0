@@ -1,9 +1,8 @@
-/** The four tiles of the status card, and the lines that explain a streak or an unmarked answer. */
-import { Stat } from '@/components/primitives';
+/** The plain lines under the main button of the status card: the streak, the finish day, and an unmarked answer. */
 import { num } from '@/lib/format';
 import type { StatusResponse } from '@/api/types';
 
-/** The one muted line under the tiles, when the streak needs it. A day counts when its points reach the daily goal. */
+/** The one muted line about the streak, when the streak needs it. A day counts when its points reach the daily goal. */
 export function streakNote(streak: number, due: number, today: number, goal: number): string | null {
   if (goal <= 0 || today >= goal) return null;
   if (streak === 0) {
@@ -17,41 +16,39 @@ export function streakNote(streak: number, due: number, today: number, goal: num
     : `${left} more points today keep your streak at ${days}.`;
 }
 
-export interface MainTilesProps {
+export interface StatusNotesProps {
   status: StatusResponse;
   finishBy: string;
   finishTitle: string;
 }
 
-export function MainTiles({ status, finishBy, finishTitle }: MainTilesProps) {
+export function StatusNotes({ status, finishBy, finishTitle }: StatusNotesProps) {
   const due = num(status.due_reviews);
   const streak = num(status.xp.streak_days);
   const ungraded = num(status.ungraded);
   const note = streakNote(streak, due, num(status.xp.today), num(status.xp.goal));
-  const them = ungraded === 1 ? 'this answer' : 'these answers';
+  // The streak note states the streak, so the plain figure shows only without the note.
+  // A finish day shows only when the service reports one inside the horizon.
+  const hasFinish = finishBy !== '—';
   return (
     <>
-      <div className="stat-grid stat-grid-main">
-        <Stat value={`${streak}`} label="day streak" className="accent"
-          title="Days in a row that reached your daily goal." />
-        <Stat value={`${due}`} label="due now" className={due > 0 ? 'warn' : undefined}
-          title="Reviews to do today. If you skip them, you forget the skill." />
-        <Stat value={`${num(status.frontier)}`} label="new topics"
-          title="New topics that are ready for you to learn next." />
-        <Stat value={finishBy} label="finish by" title={finishTitle} />
-      </div>
       {note ? <p className="muted small tile-note">{note}</p> : null}
-      {/* D-F2: the attempts nobody graded. The tile appears only when one waits. */}
+      {!note || hasFinish ? (
+        <p className="muted small tile-note">
+          {note ? null : (
+            <span title="Days in a row that reached your daily goal.">{`Day streak: ${streak}`}</span>
+          )}
+          {!note && hasFinish ? ' · ' : null}
+          {hasFinish ? <span title={finishTitle}>{`Finish by: ${finishBy}`}</span> : null}
+        </p>
+      ) : null}
+      {/* D-F2: the attempts nobody graded. The line appears only when one waits. */}
       {ungraded > 0 ? (
-        <>
-          <div className="stat-grid stat-grid-main">
-            <Stat value={`${ungraded}`} label="not marked" className="warn"
-              title={`The checker could not read ${them}: usually a form it cannot read, such as a missing unit. Nothing was scored for or against you, and a person can still mark ${ungraded === 1 ? 'it' : 'them'} by hand.`} />
-          </div>
-          <p className="muted small tile-note">
-            {`Not marked: the checker could not read ${them}. Nothing was scored for or against you.`}
-          </p>
-        </>
+        <p className="muted small tile-note">
+          {ungraded === 1
+            ? '1 answer is not marked: it could not be read. Nothing was scored for or against you.'
+            : `${ungraded} answers are not marked: they could not be read. Nothing was scored for or against you.`}
+        </p>
       ) : null}
     </>
   );

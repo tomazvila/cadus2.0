@@ -163,7 +163,7 @@ pub async fn result(request: TaskWithBody) -> Result<Json<Value>, ApiError> {
             ApiError::new(
                 StatusCode::CONFLICT,
                 "quiz_not_complete",
-                "Finish every quiz question before revealing answers.",
+                "Answer every quiz question first. Then the answers show.",
             )
         })?;
     let buffer = scratch

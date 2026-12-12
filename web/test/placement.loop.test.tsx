@@ -29,7 +29,7 @@ describe('the probe loop', () => {
     expect(document.querySelector('.problem-text')!.textContent).toContain('-7 + 12');
     expect(progressCount()).toBe('Question 1 of up to 40');
     expect(DIAG_DEFAULT_CAP).toBe(40);
-    expect(screen.getByText("starting questions")).toBeTruthy();
+    expect(screen.getByText("Starting questions")).toBeTruthy();
   });
 
   it('reads the topic record as well as the bare 1.0 name', async () => {
@@ -56,7 +56,7 @@ describe('the probe loop', () => {
       }),
     });
     await act(async () => {
-      fireEvent.click(screen.getByRole('button', { name: 'Continue the questions' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Continue the starting questions' }));
     });
 
     expect(progressCount()).toBe('Question 21 of up to 40');
@@ -165,7 +165,7 @@ describe('the placement commit', () => {
     await tick(DIAG_BEAT_MS);
 
     expect(screen.getByText('The starting questions are finished.')).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Back to dashboard' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Back to the dashboard' }));
     expect(onExit).toHaveBeenCalledTimes(1);
   });
 
@@ -268,6 +268,6 @@ describe('accessibility', () => {
     await answerFirst();
     await tick(DIAG_BEAT_MS);
 
-    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Back to dashboard' }));
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Back to the dashboard' }));
   });
 });

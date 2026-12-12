@@ -44,15 +44,15 @@ import { useCall } from '@/hooks/useCall';
 import { useLifetime } from '@/hooks/useLifetime';
 import { num, pct } from '@/lib/format';
 import { toast } from '@/app/toast';
+import { ApiError } from '@/api';
 import { CoursePicker } from './dashboard/CoursePicker';
 import { CourseArc } from './dashboard/CourseArc';
 import { ReadingFold } from '@/components/ReadingFold';
-import { MainTiles } from './dashboard/MainTiles';
+import { StatusNotes } from './dashboard/MainTiles';
 import { MoreMenu } from './dashboard/MoreMenu';
 import { ProgressDetails } from './dashboard/ProgressDetails';
 import { PrimaryAction } from './dashboard/PrimaryAction';
 import { browserZone, dayNumberIn } from '@/lib/zone';
-import { RetentionCard } from './dashboard/RetentionCard';
 import { TodayCard } from './dashboard/TodayCard';
 import '../styles/fix-dashboard.css';
 import type { ApiClient, JourneyCourse, PlanTask, QuizRound, StatusResponse, XpState } from '@/api/types';
@@ -267,7 +267,10 @@ export function Dashboard({
     try {
       await api.downloadExport();
     } catch (e) {
-      toast((e as { message?: string } | null)?.message || 'Could not export your data. Try again in a minute.');
+      // The demo client writes its own learner line. The message of the service never shows.
+      if (api.demo && e instanceof ApiError) { toast(e.message); return; }
+      if (e instanceof ApiError) console.error(`request failed: ${e.status} ${e.code}: ${e.message}`);
+      toast('The download did not start. Try again in a minute.');
     }
   };
 
@@ -313,14 +316,13 @@ export function Dashboard({
         <h1 className="h-screen">Dashboard</h1>
         {courseArc}
         <div className="card onboard-card">
-          <h2>Let&apos;s find where to start.</h2>
+          <h2>Starting questions</h2>
           <p className="muted">
-            A few short questions: up to 40, about 2 minutes. You can stop at any time.
+            Up to 40 short questions. You can stop at any time and continue later.
           </p>
           <button type="button" className="btn btn-primary btn-hero" onClick={onDiagnostic}>
-            Start the questions <span aria-hidden="true">▸</span>
+            Answer the starting questions
           </button>
-          <p className="muted onboard-foot">Nothing else to decide. We take it from here.</p>
         </div>
       </section>
     );
@@ -334,13 +336,7 @@ export function Dashboard({
 
       <div className="card status-card">
         <div className="status-head">
-          <div>
-            <h2>{`${today} / ${goal} points today`}</h2>
-            {today < goal ? <p className="muted">{`${goal - today} points to go`}</p> : null}
-            <p className="muted">
-              {`${status.course.name ?? 'your course'} · ${pct(status.velocity.course_progress)}% complete`}
-            </p>
-          </div>
+          <h2>{`${today} / ${goal} points today`}</h2>
           <Ring fraction={fraction} label={`${pct(fraction)}%`} sub="daily goal" />
         </div>
 
@@ -354,7 +350,7 @@ export function Dashboard({
           onDiagnostic={onDiagnostic}
         />
 
-        <MainTiles
+        <StatusNotes
           status={status}
           finishBy={etaShort(etaDisplay(status.velocity, undefined, status.timezone))}
           finishTitle={etaTitle(status.velocity)}
@@ -365,10 +361,8 @@ export function Dashboard({
       {/* D-DP1: the Today card. It adds no primary action (W-C2). */}
       <TodayCard status={status} onRead={onRead} />
 
-      {/* f19-retention: the delayed-probe report, loaded with the dashboard (D-F11). */}
-      <RetentionCard api={api} call={call} />
-
-      {/* W-C5: everything else is quiet, under a native disclosure. */}
+      {/* W-C5: everything else is quiet, under a native disclosure. The delayed-probe
+          report (D-F11) is inside it. */}
       <MoreMenu
         api={api}
         call={call}

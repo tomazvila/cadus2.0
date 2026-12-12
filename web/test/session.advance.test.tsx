@@ -34,15 +34,15 @@ describe('the advance', () => {
     await mount({ api: stubApi({ taskAnswer }) });
 
     await submitAnswer('3/4');
-    expect(progressCount()).toBe('1 / 3 · 2 left');
+    expect(progressCount()).toBe('Question 1 of 3');
 
     // No timer moves the learner: long past the old 1400 ms window, the verdict stands.
     await act(async () => { vi.advanceTimersByTime(5000); });
     expect(screen.getByText('Correct')).toBeTruthy();
-    expect(progressCount()).toBe('1 / 3 · 2 left');
+    expect(progressCount()).toBe('Question 1 of 3');
 
     // The learner takes Continue themselves.
-    expect(await clickNext()).toBe('2 / 3 · 1 left');
+    expect(await clickNext()).toBe('Question 2 of 3');
     expect(screen.queryByText('Correct')).toBeNull();
     expect(answerInput().value).toBe('');
   });
@@ -53,8 +53,8 @@ describe('the advance', () => {
 
     await submitThenWait('3/4', 5000);
 
-    expect(screen.getByText('Not quite')).toBeTruthy();
-    expect(progressCount()).toBe('1 / 3 · 2 left');
+    expect(screen.getByText('Not correct')).toBeTruthy();
+    expect(progressCount()).toBe('Question 1 of 3');
   });
 
   it('next_unavailable keeps the verdict and says the task is not over', async () => {
@@ -67,7 +67,7 @@ describe('the advance', () => {
     await submitThenWait('3/4', 5000);
 
     // Still on the verdict, and the button says the task is not over (`next_unavailable`).
-    expect(screen.getByRole('button', { name: 'Next problem →' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Next problem' })).toBeTruthy();
     expect(taskServe).toHaveBeenCalledTimes(1);
   });
 
@@ -80,10 +80,10 @@ describe('the advance', () => {
     // The one click takes the one transition out of `feedback`; with no timer armed,
     // nothing can double-fire behind it.
     await submitThenWait('3/4', 600);
-    expect(await clickNext()).toBe('2 / 3 · 1 left');
+    expect(await clickNext()).toBe('Question 2 of 3');
 
     await act(async () => { vi.advanceTimersByTime(5000); });
-    expect(progressCount()).toBe('2 / 3 · 1 left');
+    expect(progressCount()).toBe('Question 2 of 3');
     expect(taskAnswer).toHaveBeenCalledTimes(1);
   });
 
@@ -93,7 +93,7 @@ describe('the advance', () => {
     await mount({ api: stubApi({ taskServe, taskAnswer }) });
 
     await submitAnswer('3/4');
-    expect(await clickNext()).toBe('2 / 3 · 1 left');
+    expect(await clickNext()).toBe('Question 2 of 3');
 
     expect(taskServe).toHaveBeenCalledTimes(2);
     expect(taskServe.mock.calls[1]).toEqual(['t-review']);
@@ -107,7 +107,7 @@ describe('the advance', () => {
     typeAnswer('3/4');
     await submitAnswer('3/4');
     // A fresh subtree: the field is a new node, and it is empty.
-    expect(await clickNext()).toBe('2 / 3 · 1 left');
+    expect(await clickNext()).toBe('Question 2 of 3');
     expect(answerInput().value).toBe('');
 
     await submitAnswer('1');
@@ -126,12 +126,12 @@ describe('NO-2BILL: one write per mount', () => {
 
     expect(taskTeach).toHaveBeenCalledTimes(1);
     expect(taskServe).not.toHaveBeenCalled();
-    expect(screen.getByText('Worked example')).toBeTruthy();
+    expect(screen.getByText('Example')).toBeTruthy();
     expect(screen.getByText(TEACHING.concept)).toBeTruthy();
     // The example is a lesson card, not a problem card: nothing here takes an answer.
     expect(screen.queryByLabelText('Answer')).toBeNull();
 
-    await press("Start practice ▸");
+    await press("Start practice");
 
     expect(taskServe).toHaveBeenCalledTimes(1);
     expect(taskTeach).toHaveBeenCalledTimes(1);
@@ -169,7 +169,7 @@ describe('NO-2BILL: one write per mount', () => {
     ];
     const plan = { ...planOf(), blocked };
     await mount({ plan, api: stubApi({}) });
-    expect(screen.getByText('1 topic(s) wait on lessons that are not ready yet.')).toBeTruthy();
+    expect(screen.getByText('1 topic waits on a lesson that is not ready yet.')).toBeTruthy();
   });
 });
 
@@ -261,7 +261,7 @@ describe('the exit paths', () => {
     expect(screen.getByText(signed(12))).toBeTruthy();
     expect(screen.getByText('8')).toBeTruthy();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Back to dashboard' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Back to the dashboard' }));
     expect(onExit).toHaveBeenCalledTimes(1);
   });
 
@@ -275,7 +275,7 @@ describe('the exit paths', () => {
     });
 
     await submitAnswer('3/4');
-    await press('Continue →');
+    await press('Continue');
 
     expect(sessionEnd).toHaveBeenCalledTimes(1);
     expect(screen.getByText('Done for now')).toBeTruthy();
@@ -297,9 +297,9 @@ describe('the exit paths', () => {
     });
 
     await submitAnswer('3/4');
-    expect(screen.getByText('Practice this skill again: fractions')).toBeTruthy();
+    expect(screen.getByText('Practice this skill again')).toBeTruthy();
 
-    await press('Continue →');
+    await press('Continue');
 
     expect(getPlan).toHaveBeenCalledTimes(1);
     expect(taskServe).toHaveBeenCalledTimes(2);
@@ -324,7 +324,7 @@ describe('the exit paths', () => {
     });
 
     await submitAnswer('3/4');
-    await press('Continue →');
+    await press('Continue');
 
     expect(getPlan).toHaveBeenCalledTimes(1);
     expect(taskServe.mock.calls[taskServe.mock.calls.length - 1]).toEqual(['t-remedial']);

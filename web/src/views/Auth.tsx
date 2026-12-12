@@ -20,14 +20,13 @@
 import { useEffect, useRef, useState } from 'react';
 import { toast } from '@/app/toast';
 import { BrandMark } from '@/components/primitives';
+import { ApiError } from '@/api';
 import type { ApiClient, User } from '@/api';
 
 export type AuthMode = 'login' | 'signup' | 'forgot' | 'reset' | 'check-email' | 'sent';
 
 /** The shortest password the service accepts. Checked here to save a round trip. */
 const MIN_PASSWORD_LENGTH = 8;
-
-const TAGLINE = 'Short daily practice with instant checking.';
 
 const MODE_TITLE: Record<AuthMode, string> = {
   login: 'sign in',
@@ -42,23 +41,24 @@ const MODE_TITLE: Record<AuthMode, string> = {
  * The envelope code, as one actionable line.
  *
  * The code is the input, not the status: a 401 here means the credentials, and the message
- * says so. A code this list does not name falls back to the server's own message, so a new
- * code reaches the learner as prose instead of as silence.
+ * says so. A code this list does not name gets the plain line, and the service message goes
+ * to the console for the operator. The service text never shows word for word.
  */
 export function messageFor(err: AuthFailure | null): string {
   switch (err?.code) {
     case 'invalid_credentials':
       return 'The sign-in did not work. Check the email and password, then try again.';
     case 'weak_password':
-      return err.message || 'Choose a stronger password (at least 8 characters).';
+      return 'Use a password of 8 to 256 characters.';
     case 'invalid_token':
       return 'That link is invalid or has expired. Request a new one below.';
     case 'rate_limited':
-      return 'Too many attempts. Please wait a minute, then try again.';
+      return 'Too many attempts. Wait, then try again.';
     case 'network':
       return err.message || 'Network error. Check your connection and try again.';
     default:
-      return err?.message || 'Something went wrong. Please try again.';
+      if (err instanceof ApiError) console.error(`request failed: ${err.status} ${err.code}: ${err.message}`);
+      return 'The request did not finish.';
   }
 }
 
@@ -230,7 +230,6 @@ export function Auth({ api, mode: initialMode = 'login', token, onSignedIn }: Au
         <BrandMark id="brand-mark-auth" />
         <span className="brand-lg">Cadus</span>
       </div>
-      <p className="muted auth-tagline">{TAGLINE}</p>
       <h1 className="auth-mode">{MODE_TITLE[mode]}</h1>
     </>
   );
@@ -290,10 +289,10 @@ export function Auth({ api, mode: initialMode = 'login', token, onSignedIn }: Au
         <form className="modal auth-card" noValidate onSubmit={(e) => e.preventDefault()}>
           {header}
           <p className="muted auth-help">
-            Check your email for a link to finish creating your account. If an account with
-            that email already exists, we sent a sign-in reminder instead.
+            A link to finish your account is in your email. If an account with that email
+            already exists, the email is a sign-in reminder.
           </p>
-          <p className="auth-check-email-addr mono">{sentTo}</p>
+          <p className="auth-check-email-addr">{sentTo}</p>
           <button
             type="button"
             className="btn btn-ghost auth-submit"
@@ -342,7 +341,7 @@ export function Auth({ api, mode: initialMode = 'login', token, onSignedIn }: Au
         <form className="modal auth-card" noValidate onSubmit={submitForgot}>
           {header}
           <p className="muted auth-help">
-            Enter your account email and we send a link to set a new password.
+            Enter your account email to get a link for a new password.
           </p>
           {emailField}
           {errorBox}
@@ -361,7 +360,7 @@ export function Auth({ api, mode: initialMode = 'login', token, onSignedIn }: Au
         <form className="modal auth-card" noValidate onSubmit={submitReset}>
           {header}
           <p className="muted auth-help">
-            Choose a new password for your account. This link is single-use.
+            This link works one time.
           </p>
           <label className="auth-label" htmlFor="auth-password">New password</label>
           <input
@@ -370,7 +369,6 @@ export function Auth({ api, mode: initialMode = 'login', token, onSignedIn }: Au
             type="password"
             className="auth-input"
             name="password"
-            placeholder="New password"
             autoComplete="new-password"
             required
             aria-invalid={Boolean(error)}
@@ -402,7 +400,6 @@ export function Auth({ api, mode: initialMode = 'login', token, onSignedIn }: Au
           type="password"
           className="auth-input"
           name="password"
-          placeholder={isLogin ? 'Password' : 'Choose a password'}
           autoComplete={isLogin ? 'current-password' : 'new-password'}
           required
           aria-invalid={Boolean(error)}

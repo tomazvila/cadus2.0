@@ -37,7 +37,7 @@ fn response(row: &Value, reveal: bool) -> Value {
         reply["result"] = if reveal {
             row["result"].clone()
         } else {
-            json!({"resolution":"needs_review","message":"Review finished. Details are available after you submit the answer and finish any assessment.",
+            json!({"resolution":"needs_review","message":"The review is finished. The details show after you answer. In a quiz or the starting questions they show at the end.",
                 "qwen_verdict":"ambiguous","verification":"unresolved","grade_corrected":false,"content_published":false})
         };
     }
@@ -184,8 +184,10 @@ pub async fn create(request: TaskWithBody) -> Result<Json<Value>, ApiError> {
         .len()
         > 80_000
     {
-        return Err(ApiError::invalid_request(
-            "This problem is too large for automatic review.",
+        return Err(ApiError::new(
+            StatusCode::UNPROCESSABLE_ENTITY,
+            "report_too_large",
+            "This question is too long to report here. The report was not sent.",
         ));
     }
     let queued = store(

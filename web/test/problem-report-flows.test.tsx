@@ -46,7 +46,7 @@ describe('reports across question flows', () => {
     expect(api.taskReport).toHaveBeenCalledWith(QUIZ.task_id, expect.objectContaining({ problem_id: 'q1', report_kind: 'served' }), expect.any(AbortSignal));
     expect(api.taskAnswer).not.toHaveBeenCalled();
     expect(screen.queryByText(/Secret/)).toBeNull();
-    expect(screen.getByText(/Review details stay hidden until the quiz ends/)).toBeTruthy();
+    expect(screen.getByText('The details show after you answer. In a quiz or the starting questions they show at the end.')).toBeTruthy();
   });
 
   it('reports each revealed quiz answer with its own problem identity', async () => {
@@ -57,7 +57,7 @@ describe('reports across question flows', () => {
         { problem_id: 'second', text: 'Second question', given_answer: '2', correct: false, outcome: 'incorrect' },
       ] });
     render(<QuizResults api={api} taskId="quiz" onUnauthorized={vi.fn()} />);
-    await click('Review results');
+    await click('Show my results');
     const second = within(screen.getAllByRole('article')[1]);
     fireEvent.click(second.getByRole('button', { name: 'Report this question' }));
     await act(async () => { fireEvent.click(second.getByRole('button', { name: 'Send report' })); });
@@ -100,7 +100,7 @@ describe('reports across question flows', () => {
       diagFinish: vi.fn(),
     };
     render(<Diagnostic diag={diag} reportApi={api} demo onUnauthorized={vi.fn()} onExit={vi.fn()} />);
-    await act(async () => { fireEvent.click(screen.getByRole('button', { name: /Start the questions/ })); });
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: /Answer the starting questions/ })); });
     await click('Report this question');
     await click('Send report');
     expect(diag.diagAnswer).not.toHaveBeenCalled();

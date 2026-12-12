@@ -204,7 +204,7 @@ export async function leaveDuringReplan(over: Partial<ApiClient> = {}) {
     api: stubApi({ getPlan: () => plan.promise, taskAnswer: async () => remediated, ...over }),
   });
   await submitAnswer('3/4');
-  await press('Continue →');
+  await press('Continue');
   view.unmount();
   return plan;
 }
@@ -252,8 +252,8 @@ export async function submitThenWait(text: string, ms: number): Promise<void> {
   await act(async () => { vi.advanceTimersByTime(ms); });
 }
 
-/** Press "Next problem →" and read the count that follows. */
+/** Press "Next problem" and read the count that follows. */
 export async function clickNext(): Promise<string | null> {
-  await press('Next problem →');
+  await press('Next problem');
   return progressCount();
 }

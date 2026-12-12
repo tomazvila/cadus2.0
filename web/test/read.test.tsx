@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, screen } from '@testing-library/react';
 import { axe } from 'vitest-axe';
 import { ApiError } from '@/api';
-import { TopicRead, READ_NOT_FOUND, READ_NO_PAGE } from '@/views/read/TopicRead';
+import { TopicRead, READ_FAILED, READ_NOT_FOUND, READ_NO_PAGE } from '@/views/read/TopicRead';
 import { AXE_IN_JSDOM } from './axe';
 import { renderInView } from './helpers/render';
 import { stubApi } from './helpers/session';
@@ -53,7 +53,9 @@ describe('the read page', () => {
     expect(screen.getByRole('button', { name: 'Next: Rates →' })).toBeTruthy();
     expect(screen.getByText('Learn first')).toBeTruthy();
     expect(screen.getByText('Opens next')).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'scaling' })).toBeTruthy();
+    // A link with no name shows the word Topic, never the id.
+    expect(screen.getByRole('button', { name: 'Topic' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'scaling' })).toBeNull();
     expect(screen.getByText('A ratio compares two amounts.')).toBeTruthy();
     expect(screen.queryByLabelText('Answer')).toBeNull();
     view.unmount();
@@ -90,6 +92,15 @@ describe('the read page', () => {
     view.unmount();
   });
 
+  it('answers every other failure with one plain line, never the message of the service', async () => {
+    const view = await mount(async () => { throw new ApiError(500, 'internal', 'The service could not finish this request (teach page).'); });
+    expect(screen.getByText(READ_FAILED)).toBeTruthy();
+    expect(READ_FAILED).toBe('The lesson text did not load.');
+    expect(document.body.textContent).not.toContain('The service could not finish');
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy();
+    view.unmount();
+  });
+
   it('passes the axe check', async () => {
     const view = await mount(async () => PAGE);
     expect(await axe(document.getElementById('view')!, AXE_IN_JSDOM)).toHaveNoViolations();
@@ -115,7 +126,7 @@ describe('the optional parts of a read page', () => {
       }],
     };
     await mount(async () => full);
-    const labels = ['An everyday picture', 'A ratio compares two amounts.', 'Where the method fails', 'A second example: what a result means', 'Words used here'];
+    const labels = ['An everyday picture', 'A ratio compares two amounts.', 'Where the method fails', 'A second example', 'Words used here'];
     const nodes = labels.map((text) => screen.getByText(text));
     for (let i = 1; i < nodes.length; i += 1) {
       expect(Boolean(nodes[i - 1]!.compareDocumentPosition(nodes[i]!) & Node.DOCUMENT_POSITION_FOLLOWING)).toBe(true);

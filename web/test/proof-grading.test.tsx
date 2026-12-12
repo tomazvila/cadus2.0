@@ -43,7 +43,7 @@ describe('the written-proof panel', () => {
     // The service's own reason gives way to the grading state.
     expect(screen.queryByText('no deterministic verdict for a proof')).toBeNull();
     expect(document.querySelector('.proof-checks')).toBeNull();
-    expect(screen.getByRole('button', { name: 'Next problem →' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Next problem' })).toBeTruthy();
   });
 
   it('shows a pass with its checks, the quotes and the solution', () => {
@@ -139,11 +139,14 @@ describe('the proof-grading poll', () => {
     expect(getProofGrading).toHaveBeenCalledWith('job-9');
   });
 
-  it('marks a quote the grader could not find in the proof', () => {
+  it('shows no quote that is not in the proof, and no note about it', () => {
     panel({ status: 'needs_revision', feedback: 'x', checks: [
       { id: 'G3', text: 'Not circular.', met: false, minor: false, evidence: 'The argument is fine.', quote_verified: false },
     ] });
-    expect(document.querySelector('.proof-check-unquoted')!.textContent).toContain('not in your proof');
+    expect(screen.getByText('Not circular.')).toBeTruthy();
+    expect(screen.queryByText('The argument is fine.')).toBeNull();
+    expect(document.querySelector('.proof-check-evidence')).toBeNull();
+    expect(screen.queryByText(/not in your proof/)).toBeNull();
   });
 
   it('never polls for a reply that carries no grading', async () => {

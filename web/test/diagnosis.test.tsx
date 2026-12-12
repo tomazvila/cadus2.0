@@ -129,10 +129,10 @@ describe('the async diagnosis panel', () => {
     await answerWrong();
 
     // The whole verdict is on screen, from local CPU, with the job still pending.
-    expect(screen.getByText('Not quite')).toBeTruthy();
-    expect(screen.getByText('notation')).toBeTruthy();
+    expect(screen.getByText('Not correct')).toBeTruthy();
+    expect(screen.queryByText('notation')).toBeNull();
     expect(document.querySelector('.solution-text')!.textContent).toBe(SOLUTION);
-    expect(screen.getByRole('button', { name: 'Next problem →' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Next problem' })).toBeTruthy();
 
     // And the panel is there, saying so, having asked the service for nothing yet.
     expect(panel()!.getAttribute('data-status')).toBe('pending');
@@ -145,7 +145,7 @@ describe('the async diagnosis panel', () => {
     await answerWrong();
 
     expect(panel()!.getAttribute('data-status')).toBe('pending');
-    for (const name of ['Next problem →', 'Stop for now']) {
+    for (const name of ['Next problem', 'Stop for now']) {
       expect((screen.getByRole('button', { name }) as HTMLButtonElement).disabled).toBe(false);
     }
     // The verdict panel holds its own way out, so the header exit is gone.
@@ -160,7 +160,7 @@ describe('the async diagnosis panel', () => {
     // A second problem, and still one connection: per session, never per problem.
     await answerWrong();
     await act(async () => {
-      fireEvent.click(screen.getByRole('button', { name: 'Next problem →' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Next problem' }));
     });
     expect(eventSources.length).toBe(1);
   });
@@ -174,7 +174,8 @@ describe('the async diagnosis panel', () => {
 
     expect(panel()!.getAttribute('data-status')).toBe('ready');
     expect(proseText()).toBe(READY_JOB.prose);
-    expect(screen.getByText('sign-error')).toBeTruthy();
+    // The tags of the diagnosis are internal words: the prose shows, the tags do not.
+    expect(screen.queryByText('sign-error')).toBeNull();
 
     await tick(DIAGNOSIS_POLL_MS * 3);
     expect(getDiagnosis).not.toHaveBeenCalled();
@@ -232,8 +233,8 @@ describe('the async diagnosis panel', () => {
     expect(panel()!.getAttribute('data-status')).toBe('failed');
     expect(noteText()).toBe(DIAGNOSIS_FAILED);
     // THE VERDICT STANDS. Nothing the learner already had is taken away.
-    expect(screen.getByText('Not quite')).toBeTruthy();
-    expect(screen.getByText('notation')).toBeTruthy();
+    expect(screen.getByText('Not correct')).toBeTruthy();
+    expect(screen.queryByText('notation')).toBeNull();
     expect(document.querySelector('.solution-text')!.textContent).toBe(SOLUTION);
 
     // And the polling stops with it: a dead job is never read again.
@@ -268,7 +269,7 @@ describe('the async diagnosis panel', () => {
 
     expect(panel()!.getAttribute('data-status')).toBe('ready');
     expect(proseText()).toBe('You dropped the carry.');
-    expect(screen.getByText('off-by-one')).toBeTruthy();
+    expect(screen.queryByText('off-by-one')).toBeNull();
     expect(getDiagnosis).not.toHaveBeenCalled();
   });
 
@@ -285,7 +286,7 @@ describe('the async diagnosis panel', () => {
     await mount({ api: stubApi({ taskAnswer: async () => missed({ diagnosis: { status: 'not_offered' } }) }) });
     await answerWrong();
 
-    expect(screen.getByText('Not quite')).toBeTruthy();
+    expect(screen.getByText('Not correct')).toBeTruthy();
     expect(panel()).toBeNull();
   });
 

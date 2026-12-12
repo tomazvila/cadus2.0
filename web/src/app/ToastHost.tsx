@@ -37,7 +37,7 @@ export function ToastHost() {
         <span className="toast-msg">{t.message}</span>
         {t.onAction ? (
           <button type="button" className="toast-action" onClick={() => fireToastAction(t.id)}>
-            {t.label || 'Retry'}
+            {t.label || 'Try again'}
           </button>
         ) : null}
         <button

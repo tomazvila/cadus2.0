@@ -60,7 +60,7 @@ describe('P3 and R15: the ground rules before probe 1', () => {
       'Answer honestly.',
     ]);
     expect(document.querySelectorAll('.intro-rules li')).toHaveLength(3);
-    expect(screen.getByText('Before we start')).toBeTruthy();
+    expect(screen.getByText('Starting questions')).toBeTruthy();
   });
 
   it('P3: issues no diagStart before Begin, so reading costs no probe time', async () => {
@@ -106,7 +106,9 @@ describe('P3 and R15: the ground rules before probe 1', () => {
     expect(diagAnswer).toHaveBeenCalledTimes(1);
     expect(diagAnswer).toHaveBeenCalledWith({ problem_id: 'd1', answer: '' });
     expect(document.querySelector('.feedback-skip .feedback-title')!.textContent).toBe('Skipped');
-    expect(skipButton().title).toBe('Records an honest skip (counts as incorrect, so no guessing)');
+    // The effect of the button is a line on the card, which a phone shows. A title is not.
+    expect(skipButton().title).toBe('');
+    expect(screen.getByText('If you do not know, press I do not know. A guess can place you too high.')).toBeTruthy();
   });
 
   it('P3: a blank Submit posts nothing and returns the focus to the field', async () => {
@@ -140,8 +142,8 @@ describe('P3 and R15: the ground rules before probe 1', () => {
     });
 
     expect(screen.getByText(/You stopped at question 21 of up to 40\./)).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Continue the questions' })).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'Start the questions' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Continue the starting questions' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Answer the starting questions' })).toBeNull();
     expect(diagStart).not.toHaveBeenCalled();
   });
 
@@ -193,8 +195,8 @@ describe('DIAG-nosol: placement reveals nothing', () => {
     expect(document.body.textContent).not.toContain('The answer is 5.');
     expect(document.body.textContent).not.toContain('expected');
     expect(document.querySelector('.feedback-incorrect .feedback-title')!.textContent)
-      .toBe('Not this time');
-    expect(document.querySelector('.feedback')!.textContent).toBe('Not this time');
+      .toBe('Not correct');
+    expect(document.querySelector('.feedback')!.textContent).toBe('Not correct');
   });
 
   it('DIAG-nosol: promises as much on probe 1, and says it only once', async () => {

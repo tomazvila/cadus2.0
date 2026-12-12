@@ -87,7 +87,7 @@ async fn an_answer_to_yesterdays_problem_is_graded_and_then_today_opens() {
         assert_eq!(body["rolled_over"], true);
         assert_eq!(
             body["rolled_over_notice"],
-            "A new day started. Your answer is graded. The plan of today loads next."
+            "A new day started. Your answer is marked. Today's plan loads now."
         );
 
         // The attempt stands in the OLD session, and no day-long solve time

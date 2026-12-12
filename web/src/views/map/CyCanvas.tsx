@@ -26,7 +26,7 @@ import { toElements } from './layout';
 import type { GraphEdge, GraphNode } from '@/api/types';
 
 /** The line the learner reads when the renderer will not load. */
-export const MAP_RENDERER_FAILED = 'Could not load the map renderer.';
+export const MAP_RENDERER_FAILED = 'The map did not load.';
 
 /** Everything `<Map>` drives imperatively, instead of reaching for the instance. */
 export interface CyHandle {
@@ -212,7 +212,7 @@ function CyCanvas({ nodes, edges, handleRef, onSelect, onRetry }: CyCanvasProps)
   return (
     <>
       <div ref={hostRef} className="map-host" data-state={island} />
-      {island === 'loading' ? <LoadingBlock label="Loading the map renderer…" /> : null}
+      {island === 'loading' ? <LoadingBlock label="Loading the map…" /> : null}
       {island === 'failed' ? (
         <div className="empty">
           <p>{MAP_RENDERER_FAILED}</p>

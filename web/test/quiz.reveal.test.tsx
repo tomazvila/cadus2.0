@@ -17,7 +17,7 @@ import {
   expectRefusalAmongPlainToasts, expectRetryArmed, pressRetryAfterUnmount,
 } from './helpers/toasts';
 import {
-  QUIZ, Q, answerInput, completed, mount, posted, receipt, remaining, stubApi,
+  QUIZ, Q, answerInput, completed, mount, posted, progressCount, receipt, stubApi,
   pressSubmit, submitAnswer, submitButton, threeQuestions, toasts, typeAnswer,
 } from './helpers/quiz';
 import type { AnswerResponse, ApiClient, QuizReceiptResponse, TaskAnswerResponse } from '@/api/types';
@@ -51,7 +51,8 @@ describe('QUIZ-reveal: silence until the last answer', () => {
 
     await submitAnswer('7/12');
 
-    expect(remaining()!.textContent).toBe('2 remaining');
+    expect(progressCount()!.textContent).toBe('Question 2 of 3');
+    expect(document.querySelector('.remaining')).toBeNull();
     expect(screen.getByText(QUIZ_SILENCE_NOTE)).toBeTruthy();
     expect(QUIZ_SILENCE_NOTE).toBe('No feedback until the end.');
     expect(document.querySelector('.feedback')).toBeNull();
@@ -77,7 +78,7 @@ describe('QUIZ-reveal: silence until the last answer', () => {
     // React reuses the input and the previous answer pre-fills the next question.
     expect(answerInput()).not.toBe(first);
     expect(answerInput().value).toBe('');
-    expect(document.querySelector('.progress-count')!.textContent).toBe('2 / 3');
+    expect(document.querySelector('.progress-count')!.textContent).toBe('Question 2 of 3');
   });
 
   it('QUIZ-reveal: the end screen states the count and invents no score', async () => {
@@ -89,7 +90,7 @@ describe('QUIZ-reveal: silence until the last answer', () => {
     // show. A number invented here would be a lie about a recorded attempt.
     expect(document.querySelector('.score-big')).toBeNull();
     expect(document.body.textContent).not.toContain('%');
-    fireEvent.click(screen.getByRole('button', { name: 'Back to dashboard' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Back to the dashboard' }));
     expect(onDone).toHaveBeenCalledTimes(1);
   });
 
@@ -285,10 +286,10 @@ describe('the stale Retry', () => {
     // NO third serve: the question on screen is not consumed.
     expect(taskServe).toHaveBeenCalledTimes(2);
     expect(document.querySelector('.problem-text')!.textContent).toBe('Question 2.');
-    expect(document.querySelector('.progress-count')!.textContent).toBe('2 / 3');
+    expect(document.querySelector('.progress-count')!.textContent).toBe('Question 2 of 3');
     expect(toasts().length).toBe(1);
     expect(toasts()[0].message).toBe(RETRY_STALE_MESSAGE);
-    expect(RETRY_STALE_MESSAGE).toBe('That retry came too late. Continue from the screen.');
+    expect(RETRY_STALE_MESSAGE).toBe('The page moved on. Continue from here.');
     expect(toasts()[0].kind).toBe('info');
   });
 
@@ -364,7 +365,7 @@ describe('accessibility', () => {
   it('the end screen moves the focus to the way out', async () => {
     await finishQuiz();
 
-    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Back to dashboard' }));
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Back to the dashboard' }));
   });
 
   it('offers no hint control: a hint inside a quiz is 409 no_hints_in_quiz', async () => {

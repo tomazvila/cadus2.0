@@ -133,14 +133,14 @@ describe('the router', () => {
     await reachDashboard(createDemoApi());
 
     await reachFirstProblem(user);
-    expect(view().querySelector('.progress-count')!.textContent).toBe('1 / 4 · 3 left');
+    expect(view().querySelector('.progress-count')!.textContent).toBe('Question 1 of 4');
     const first = view().querySelector('.problem-text')!.textContent;
 
     await user.click(screen.getByRole('button', { name: 'Save & exit' }));
     await waitFor(() => expect(view().querySelector('.view-dashboard')).not.toBeNull());
 
     await reachFirstProblem(user);
-    expect(view().querySelector('.progress-count')!.textContent).toBe('1 / 4 · 3 left');
+    expect(view().querySelector('.progress-count')!.textContent).toBe('Question 1 of 4');
     expect(view().querySelector('.problem-text')!.textContent).toBe(first);
   });
 
@@ -155,15 +155,15 @@ describe('the router', () => {
 
     await waitFor(() => expect(view().querySelector('.feedback-correct')).not.toBeNull());
     expect(view().textContent).toContain('Correct');
-    expect(screen.getByRole('button', { name: 'Next problem →' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Next problem' })).toBeTruthy();
 
     // The learner takes Continue; the next problem belongs to `kp-linear-one-step`, a
     // knowledge point this lesson has not taught, so the lesson teaches it first.
-    await user.click(screen.getByRole('button', { name: 'Next problem →' }));
+    await user.click(screen.getByRole('button', { name: 'Next problem' }));
     await waitFor(() => expect(view().querySelector('.teach-card')).not.toBeNull());
     await user.click(screen.getByRole('button', { name: /practice/ }));
     await waitFor(() => expect(view().querySelector('.progress-count')).not.toBeNull());
-    expect(view().querySelector('.progress-count')!.textContent).toBe('2 / 4 · 2 left');
+    expect(view().querySelector('.progress-count')!.textContent).toBe('Question 2 of 4');
   });
 
   it('opens the placement and keeps ONE port across a re-render', async () => {
@@ -177,11 +177,11 @@ describe('the router', () => {
     await waitFor(() => expect(screen.getByText('Continue studying')).toBeTruthy());
 
     // `More` is a native <summary>, not a button: the disclosure is the browser's.
-    await pressInMenu(user, 'Starting questions again');
+    await pressInMenu(user, 'Answer the starting questions again');
     await waitFor(() => expect(view().querySelector('.view-diagnostic')).not.toBeNull());
     expect(view().querySelector('.intro-rules')!.querySelectorAll('li')).toHaveLength(3);
 
-    await user.click(screen.getByRole('button', { name: 'Start the questions' }));
+    await user.click(screen.getByRole('button', { name: 'Answer the starting questions' }));
     await waitFor(() => expect(view().querySelector('.problem-text')).not.toBeNull());
     expect(view().textContent).toContain('Work out');
 
@@ -212,7 +212,7 @@ describe('the router', () => {
     // 480 seconds is the TASK budget. The serve answers 120, so a clock that read the serve
     // value would start at 2:00.
     await waitFor(() => expect(view().querySelector('.timer')!.textContent).toBe('8:00'));
-    expect(view().querySelector('.progress-count')!.textContent).toBe('1 / 8');
+    expect(view().querySelector('.progress-count')!.textContent).toBe('Question 1 of 8');
 
     // The quiz came from the session, so its end gives the SESSION back, not the dashboard.
     await finishQuiz(user);
@@ -229,13 +229,13 @@ describe('the router', () => {
 
     const user = userEvent.setup();
     await reachDashboard(api);
-    await pressInMenu(user, 'Continue');
+    await pressInMenu(user, 'Open the quiz');
     await waitFor(() => expect(screen.getByRole('button', { name: 'Start the quiz' })).toBeTruthy());
     await user.click(screen.getByRole('button', { name: 'Start the quiz' }));
     await waitFor(() => expect(view().querySelector('.timer')).not.toBeNull());
 
     await finishQuiz(user);
-    await user.click(screen.getByRole('button', { name: 'Back to dashboard' }));
+    await user.click(screen.getByRole('button', { name: 'Back to the dashboard' }));
     await waitFor(() => expect(view().querySelector('.view-dashboard')).not.toBeNull());
   });
 
@@ -245,7 +245,7 @@ describe('the router', () => {
     await pressInMenu(user, 'Map');
     await waitFor(() => expect(screen.getByLabelText(MAP_CANVAS_LABEL)).toBeTruthy());
 
-    await user.click(screen.getByRole('button', { name: 'Back to dashboard' }));
+    await user.click(screen.getByRole('button', { name: 'Back to the dashboard' }));
     await waitFor(() => expect(view().querySelector('.view-dashboard')).not.toBeNull());
   });
 

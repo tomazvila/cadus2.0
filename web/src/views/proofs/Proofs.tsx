@@ -24,8 +24,8 @@ export const PHASE_LABEL: Record<ProofPhase, string> = {
   revise: 'Needs revision',
   reveal: 'Revisions used, reference solution ready',
   rewrite: 'Write again without the reference solution',
-  unavailable: 'Not graded, send again',
-  closed: 'Closed',
+  unavailable: 'Not marked, send again',
+  closed: 'Finished',
 };
 
 /** The label of each verdict status of a version. */
@@ -33,9 +33,15 @@ const STATUS_LABEL: Record<ProofVersion['status'], string> = {
   pending: 'being checked',
   pass: 'passed',
   needs_revision: 'needs revision',
-  failed: 'not graded',
-  capped: 'not graded (daily limit)',
+  failed: 'not marked',
+  capped: 'not marked today',
 };
+
+/** The verdict of one version. A verdict by a person names the person and uses the same words. */
+function verdictLabel(version: ProofVersion): string {
+  const human = version.human_verdict;
+  return human ? `checked by a person: ${STATUS_LABEL[human]}` : STATUS_LABEL[version.status];
+}
 
 /** Whether a chain still asks something of the learner. */
 export function isOpen(chain: ProofChain): boolean {
@@ -63,7 +69,7 @@ export function ProofsScreen({ api, demo, onUnauthorized, onExit }: ProofsScreen
     <section className="view-proofs">
       <div className="map-head">
         <h1>Your proofs</h1>
-        <button type="button" className="btn btn-ghost" onClick={onExit}>Done</button>
+        <button type="button" className="btn btn-ghost" onClick={onExit}>Back to the dashboard</button>
       </div>
       <ChainList api={api} call={call} chains={chains.list} reload={chains.reload}
         empty="No written proofs yet. They appear here when a lesson or a review asks for one." />
@@ -134,10 +140,9 @@ export function ChainCard({ api, call, chain, onChanged }: {
   return (
     <article className="card proof-chain" data-phase={chain.phase}>
       <div className="proof-chain-head">
-        <strong><MathName>{chain.topic_name ?? chain.topic ?? 'Proof'}</MathName></strong>
-        {chain.kp ? <span className="muted">{` · ${chain.kp}`}</span> : null}
+        <strong><MathName>{chain.topic_name ?? 'Proof'}</MathName></strong>
         <span className="chip">{PHASE_LABEL[chain.phase]}</span>
-        {unseen ? <span className="chip chip-accent">new result</span> : null}
+        {unseen ? <span className="chip chip-accent">New result</span> : null}
       </div>
       {chain.problem ? <MathBlock>{chain.problem}</MathBlock> : null}
       <ol className="proof-versions">
@@ -145,7 +150,7 @@ export function ChainCard({ api, call, chain, onChanged }: {
           <li key={version.id}>
             <div>
               <strong>{versionName(version, at)}</strong>
-              <span className="muted">{`: ${version.human_verdict ? `checked by a person: ${version.human_verdict.replace('_', ' ')}` : STATUS_LABEL[version.status]}`}</span>
+              <span className="muted">{`: ${verdictLabel(version)}`}</span>
             </div>
             {version.feedback ? <MathBlock className="proof-feedback">{version.feedback}</MathBlock> : null}
             {version.status === 'needs_revision' ? <FirstUnmet unmet={version.first_unmet ?? null} /> : null}
@@ -240,7 +245,7 @@ function Revise({ api, call, chain, onChanged }: { api: ApiClient; call: Call; c
           void call(() => api.reviseProof(chain.head_id, text), () => { setBusy(false); onChanged(); },
             { onFail: () => { setBusy(false); } });
         }}>
-          {rewrite ? 'Send my new proof' : 'Revise and send again'}
+          {rewrite ? 'Send my new proof' : 'Send my revised proof'}
         </button>
       </div>
     </div>

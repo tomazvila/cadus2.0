@@ -113,7 +113,7 @@ describe('indexed roots', () => {
   });
   it('shows an indexed example for a radical contract only', () => {
     expect(inputHint({ kind: 'required_form', form: 'radical' })).toBe(
-      'answers like 3/4, 2x+1, sqrt(2) or root(5, y) are fine',
+      'Type answers like 3/4, 2x+1, sqrt(2) or root(5, y).',
     );
     expect(inputHint({ kind: 'required_form', form: 'simplest_radical' })).toContain('root(5, y)');
     expect(inputHint({ kind: 'exact' })).not.toContain('root');
