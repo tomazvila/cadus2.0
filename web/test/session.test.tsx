@@ -32,7 +32,8 @@ describe('the study loop', () => {
   it('serves the first task and paints the problem, the count and the clock', async () => {
     await mount();
 
-    expect(document.querySelector('.chip-review')!.textContent).toBe('Review');
+    expect(document.querySelector('.chip-review')).toBeNull();
+    expect(document.querySelector('.task-meta h1')!.textContent).toBe('Review');
     // A review names no topic before the answer: choosing the method is part of it.
     expect(screen.queryByText('Fractions')).toBeNull();
     expect(screen.queryByText('Arithmetic')).toBeNull();

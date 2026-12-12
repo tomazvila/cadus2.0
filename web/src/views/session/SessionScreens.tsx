@@ -174,7 +174,8 @@ export function StudyHeader({
   return (
     <div className="task-header">
       <div className="task-meta">
-        <Chip className={chipClass}>{kind}</Chip>
+        {/* A review names no topic, so its title equals the chip text: show the word one time. */}
+        {kind === title ? null : <Chip className={chipClass}>{kind}</Chip>}
         <h1 className="h-screen topic-name"><MathName>{title}</MathName></h1>
         {module ? <span className="topic-module">{module}</span> : null}
       </div>

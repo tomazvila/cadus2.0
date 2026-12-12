@@ -323,9 +323,11 @@ describe('the card', () => {
     expect(screen.getByText('Correct')).toBeTruthy();
   });
 
-  it('names the task in its chip, and shows no clock for a review', async () => {
+  it('names a review one time, in the title, and shows no clock for it', async () => {
     await mount();
-    expect(document.querySelector('.task-meta .chip')!.className).toBe('chip chip-review');
+    // The title of a review is the word "Review", so the chip with the same word is absent.
+    expect(document.querySelector('.task-meta .chip')).toBeNull();
+    expect(document.querySelector('.task-meta h1')!.textContent).toBe('Review');
     // A review is untimed: it shows no clock.
     expect(document.querySelector('.timer')).toBeNull();
   });
